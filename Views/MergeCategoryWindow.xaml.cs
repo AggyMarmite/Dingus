@@ -18,7 +18,7 @@ public partial class MergeCategoryWindow : Window
 
     public static void Open(Window owner, string from)
     {
-        if (DataService.Instance.RawLiveCategories.Count < 2)
+        if (DataService.Instance.Catalog.LiveCategories.Count < 2)
         {
             MainWindow.Instance?.ShowToast("There's nothing to merge yet – refresh your playlist first");
             return;
@@ -62,7 +62,7 @@ public partial class MergeCategoryWindow : Window
     {
         _pickingInto = into;
         var ds = DataService.Instance;
-        _choices = into ? ds.MergeTargets(_from) : ds.RawLiveCategories.ToList();
+        _choices = into ? ds.MergeTargets(_from) : ds.ShownLiveCategories();
         PickerHeading.Text = into ? $"Merge {ds.LiveCategoryName(_from) ?? "it"} into…" : "Which category do you want to merge?";
         Form.Visibility = Visibility.Collapsed;
         Picker.Visibility = Visibility.Visible;
