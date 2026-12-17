@@ -130,14 +130,13 @@ object Repo {
      * including ones in hidden categories.
      */
     fun sameAs(c: Channel): List<Channel> {
-        // (guide ids as corrected by the guide, so a channel the playlist wrongly gives another's id isn't swapped in)
-        val epg = Guide.idOf(c)?.takeIf { it.isNotBlank() }
+        val epg = c.epgId?.takeIf { it.isNotBlank() }
         val gk = c.guideKey
         if (epg == null && gk == null) return emptyList()
         val h = hiddenCategoryIds(rawCategories)
-        val sameName = sources(c).drop(1).filter { (epg != null && Guide.idOf(it) == epg) || (gk != null && it.guideKey == gk) }
-        val sameGuide = if (epg == null) emptyList() else channels.filter { it.id != c.id && it.id !in hiddenIds && it.categoryId !in h && Guide.idOf(it) == epg }
-        val stand = if (epg == null) emptyList() else (synchronized(backupsLock) { if (backupsFor == Store.activeId) backups[c.epgId ?: ""] else null } ?: emptyList()).filter { Guide.idOf(it) == epg }
+        val sameName = sources(c).drop(1).filter { (epg != null && it.epgId == epg) || (gk != null && it.guideKey == gk) }
+        val sameGuide = if (epg == null) emptyList() else channels.filter { it.id != c.id && it.id !in hiddenIds && it.categoryId !in h && it.epgId == epg }
+        val stand = if (epg == null) emptyList() else synchronized(backupsLock) { if (backupsFor == Store.activeId) backups[epg] else null } ?: emptyList()
         return (sameName + sameGuide + stand).filter { it.id != c.id }.distinctBy { it.id }
     }
 
@@ -342,12 +341,7 @@ object Repo {
     /** The guide's channel logos (channel id → address), for Channel logo priority. */
     @Volatile private var guideLogos: Map<String, String> = emptyMap()
 
-    private fun readGuideFixes() {
-        Guide.fixes = try { Guide.readCorrections(File(dir, "guide-fixes.json").readText()) } catch (_: Exception) { emptyMap() }
-    }
-
     private fun readGuideLogos() {
-        readGuideFixes()
         val o = try { org.json.JSONObject(File(dir, "guide-logos.json").readText()) } catch (e: Exception) { return }
         val m = HashMap<String, String>(); o.keys().forEach { m[it] = o.getString(it) }
         guideLogos = m
@@ -360,7 +354,7 @@ object Repo {
         guide = emptyMap(); guideLogos = emptyMap()
         for (c in channels) { c.guideKey = null; c.guideLogo = null }
         for (c in raw) { c.guideKey = null; c.guideLogo = null }
-        File(dir, "guide.bin").delete(); File(dir, "guide-logos.json").delete(); File(dir, "guide-fixes.json").delete(); Guide.fixes = emptyMap()
+        File(dir, "guide.bin").delete(); File(dir, "guide-logos.json").delete()
         Store.guideLoadedAt = 0
         guideDone = 0L to ""
         changed()
@@ -471,22 +465,6 @@ object Repo {
         val sources = order.mapNotNull { if (it == Playlist.PROVIDER_GUIDE) guideUrl else it }
         val providerAt = order.indexOf(Playlist.PROVIDER_GUIDE).takeIf { guideUrl != null } ?: -1
         if (sources.isEmpty()) return
-        // Guide-id corrections published next to the guides (not the provider's): fetched first so matching uses them.
-        run {
-            val got = HashMap<String, Pair<String, String>>()
-            var reached = false
-            for ((n, url) in sources.withIndex()) {
-                if (n == providerAt) continue
-                val cu = Guide.correctionsUrl(url) ?: continue
-                try { Net.open(cu, 10_000).use { got.putAll(Guide.readCorrections(it.bufferedReader().readText())) }; reached = true }
-                catch (e: Exception) { if (Regex("404").containsMatchIn(e.message ?: "")) { reached = true } else { Log.w("Dingus", "guide corrections", e) } }
-            }
-            if (reached || got.isNotEmpty()) {
-                Guide.fixes = got
-                try { if (got.isEmpty()) File(dir, "guide-fixes.json").delete() else File(dir, "guide-fixes.json").writeText(org.json.JSONObject().put("channels", org.json.JSONArray(got.map { (k, v) -> org.json.JSONObject().put("name", k).put("from", v.first).put("to", v.second) })).toString()) }
-                catch (e: Exception) { Log.w("Dingus", "save guide corrections", e) }
-            }
-        }
         val chans = channels
         val keys = HashMap<String, String>()
         val programmes = HashMap<String, Array<Programme>>()
@@ -566,7 +544,6 @@ object Repo {
         File(dir, "channels.bin").delete()
         File(dir, "guide.bin").delete()
         File(dir, "guide-logos.json").delete()
-        File(dir, "guide-fixes.json").delete(); Guide.fixes = emptyMap()
         channelsDone = 0L to ""; guideDone = 0L to ""
         changed()
     }
