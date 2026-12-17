@@ -57,6 +57,13 @@ public static class Tmdb
             if (_map != null) return;
             try { _map = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(FilePath)) ?? new(); }
             catch { _map = new(); }
+            // Once: forget titles that weren't found before searching ignored "(US)"-style endings, so they're tried again.
+            var marker = FilePath + ".retried-1";
+            if (!File.Exists(marker))
+            {
+                foreach (var k in _map.Where(kv => kv.Value.Length == 0).Select(kv => kv.Key).ToList()) _map.Remove(k);
+                try { File.WriteAllText(marker, ""); } catch { }
+            }
         }
         public bool TryGet(string k, out string v) { lock (_lock) { Load(); return _map.TryGetValue(k, out v); } }
         public void Set(string k, string v)
@@ -105,7 +112,7 @@ public static class Tmdb
         var k = KeyFor(tv, itemId);
         if (Ids.TryGet(k, out var kept)) return kept.Length > 0 ? kept : null;
         if (!Enabled) return null;
-        var name = Titles.Clean(title);
+        var name = SearchName(title);
         int y = YearOf(year);
         if (y == 0) { var m = Regex.Match(title ?? "", @"\((19|20)\d\d\)"); if (m.Success) y = int.Parse(m.Value.Trim('(', ')')); }
         var type = tv ? "tv" : "movie";
@@ -117,6 +124,24 @@ public static class Tmdb
         var id = results?.FirstOrDefault()?["id"]?.ToString();
         Ids.Set(k, id ?? "");
         return id;
+    }
+
+    static readonly Regex TrailingBracket = new(@"\s*[\[(][^\[\]()]{1,20}[\])]\s*$", RegexOptions.Compiled);
+
+    /// <summary>
+    /// The title to search for: tidied as on screen, then without any bracketed bits left at the end – a country
+    /// ("Beast Games (2024) (US)"), a year or a tag – which the film database doesn't have in its titles.
+    /// </summary>
+    static string SearchName(string title)
+    {
+        var s = Titles.Clean(title);
+        for (int i = 0; i < 4; i++)
+        {
+            var t = Titles.Clean(TrailingBracket.Replace(s, "")).Trim();
+            if (t.Length == 0 || t == s) break;
+            s = t;
+        }
+        return s;
     }
 
     // ------------------------------------------------------------------ logo and background
