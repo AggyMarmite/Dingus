@@ -63,7 +63,7 @@ public static class GuideSources
             {
                 Index = i, Number = (i + 1).ToString(), IsProvider = prov, Url = prov ? "" : raw[i],
                 Name = prov ? "Your provider's guide" : Host(raw[i]),
-                Detail = prov ? (p.UseProviderGuide ? "Comes with your playlist" : "Off  ·  comes with your playlist") : raw[i],
+                Detail = prov ? (p.UseProviderGuide ? "Comes with your playlist" : "Off  ·  comes with your playlist") : Masked(raw[i]),
                 CountText = !prov || p.UseProviderGuide
                     ? count switch { null => "", -1 => "Couldn't download", var n => $"{n:N0} channel{(n == 1 ? "" : "s")}" }
                     : "",
@@ -74,6 +74,13 @@ public static class GuideSources
         }
         return items;
     }
+
+    static readonly System.Text.RegularExpressions.Regex SecretParam = new(
+        @"([?&](?:username|user|password|pass|pwd|token|key|apikey|api_key)=)[^&#]*", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    static readonly System.Text.RegularExpressions.Regex UserInfo = new(@"^([a-z][a-z0-9+.-]*://)[^/@]+@", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>An address as shown on screen: any username, password or key in it replaced by dots (the real one is kept).</summary>
+    public static string Masked(string u) => SecretParam.Replace(UserInfo.Replace(u ?? "", "$1•••@"), "$1•••");
 
     static string Host(string u) => Uri.TryCreate(u, UriKind.Absolute, out var x) && !string.IsNullOrEmpty(x.Host) ? x.Host : Path.GetFileName(u);
 

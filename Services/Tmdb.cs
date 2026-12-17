@@ -57,12 +57,13 @@ public static class Tmdb
             if (_map != null) return;
             try { _map = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(FilePath)) ?? new(); }
             catch { _map = new(); }
-            // Once: forget titles that weren't found before searching ignored "(US)"-style endings, so they're tried again.
-            var marker = FilePath + ".retried-1";
+            // Once: forget what was looked up before the search learned "(US)"-style endings and which country's version
+            // to pick, so every title is looked up afresh (as it comes on screen) and none keeps a wrong match.
+            var marker = FilePath + ".retried-2";
             if (!File.Exists(marker))
             {
-                foreach (var k in _map.Where(kv => kv.Value.Length == 0).Select(kv => kv.Key).ToList()) _map.Remove(k);
-                try { File.WriteAllText(marker, ""); } catch { }
+                _map.Clear();
+                try { File.WriteAllText(FilePath, "{}"); File.WriteAllText(marker, ""); } catch { } // (the file too, before the marker)
             }
         }
         public bool TryGet(string k, out string v) { lock (_lock) { Load(); return _map.TryGetValue(k, out v); } }
@@ -121,9 +122,27 @@ public static class Tmdb
         var results = (await GetAsync($"/search/{type}?query={q}{yr}&include_adult=false", ct))?["results"]?.AsArray();
         if ((results == null || results.Count == 0) && y > 0)
             results = (await GetAsync($"/search/{type}?query={q}&include_adult=false", ct))?["results"]?.AsArray();
-        var id = results?.FirstOrDefault()?["id"]?.ToString();
+        // "The Office (US)" / "(UK)": the version made there, when the results say where each was made.
+        JsonNode pick = null;
+        var country = CountryOf(title);
+        if (country != null && results != null)
+            pick = results.FirstOrDefault(r => (r?["origin_country"] as JsonArray)?.Any(c => string.Equals(c?.ToString(), country, StringComparison.OrdinalIgnoreCase)) == true);
+        var id = (pick ?? results?.FirstOrDefault())?["id"]?.ToString();
         Ids.Set(k, id ?? "");
         return id;
+    }
+
+    static readonly Regex CountryTag = new(@"[\[(]\s*(US|USA|UK|GB|AU|AUS|CA|CAN|NZ|IE|IRL)\s*[\])]", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>The country a title says it's the version of ("(US)" → "US", "(UK)" → "GB"), or null.</summary>
+    static string CountryOf(string title)
+    {
+        var m = CountryTag.Match(title ?? "");
+        if (!m.Success) return null;
+        return m.Groups[1].Value.ToUpperInvariant() switch
+        {
+            "USA" => "US", "UK" => "GB", "AUS" => "AU", "CAN" => "CA", "IRL" => "IE", var c => c,
+        };
     }
 
     static readonly Regex TrailingBracket = new(@"\s*[\[(][^\[\]()]{1,20}[\])]\s*$", RegexOptions.Compiled);
@@ -185,6 +204,9 @@ public static class Tmdb
     }
 
     // ------------------------------------------------------------------ ratings
+
+    /// <summary>Whether a title's ratings have been looked up (found or not) – false after a failed lookup, so it's tried again.</summary>
+    public static bool RatingsKnown(bool tv, string itemId) => Rating.TryGet(KeyFor(tv, itemId), out _);
 
     /// <summary>The UK certificate and score if already known (no network).</summary>
     public static Ratings CachedRatings(bool tv, string itemId) => Rating.TryGet(KeyFor(tv, itemId), out var v) ? ParseRatings(v) : null;

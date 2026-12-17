@@ -183,9 +183,12 @@ public partial class SettingsView : UserControl, IPage
         if (_loading || sender is not CheckBox { Tag: string id } cb) return;
         var p = DataService.Instance.Active;
         if (p == null) return;
-        var key = _lockKind + ":" + id;
-        p.LockedCategories.Remove(key);
-        if (cb.IsChecked == true) p.LockedCategories.Add(key);
+        foreach (var member in DataService.Instance.MembersOf(_lockKind, id)) // (every category in a merged one)
+        {
+            var key = _lockKind + ":" + member;
+            p.LockedCategories.Remove(key);
+            if (cb.IsChecked == true) p.LockedCategories.Add(key);
+        }
         SettingsStore.Save();
         if (Parental.Active) DataService.Instance.NotifyCatalogChanged();
     }
@@ -386,7 +389,6 @@ public partial class SettingsView : UserControl, IPage
         EpgUpdated.Text = p == null || p.LastEpgRefreshUtc == default
             ? "Never downloaded"
             : $"Last updated {Ago(p.LastEpgRefreshUtc)}";
-        if (_guideRedo && !ds.IsBusy) { _guideRedo = false; _ = ds.RefreshEpgAsync(); }
         PopulateGuideSources();
         EpgMatchText.Text = ds.Catalog.Channels.Count == 0
             ? ""
@@ -500,7 +502,7 @@ public partial class SettingsView : UserControl, IPage
 
     async void FullRefresh_Click(object sender, RoutedEventArgs e)
     {
-        if (!await Dialogs.Confirm(Owner, "Full refresh", "Clear everything saved for this playlist and download it all again from the main server? Continue watching and My List are kept.", "Full refresh")) return;
+        if (!await Dialogs.Confirm(Owner, "Full refresh", "Download everything for this playlist again from the main server? What you have now is kept until the new copy has arrived, and Continue watching and My List are kept.", "Full refresh")) return;
         await DataService.Instance.FullRefreshAsync();
     }
 
@@ -808,16 +810,12 @@ public partial class SettingsView : UserControl, IPage
     GuideSourceItem ItemOf(object sender) => (sender as Control)?.DataContext as GuideSourceItem;
 
     /// <summary>The list changed: show it, then update the guide from the sources in their new order.</summary>
-    async void ApplyGuideSources()
+    void ApplyGuideSources()
     {
         PopulateGuideSources();
-        var ds = DataService.Instance;
-        if (ds.IsBusy) { MainWindow.Instance?.ShowToast("The TV guide updates with your new sources after this update"); _guideRedo = true; return; }
-        await ds.RefreshEpgAsync();
-        PopulateGuideSources();
+        if (!DataService.Instance.RefreshEpgSoon())
+            MainWindow.Instance?.ShowToast("The TV guide updates with your new sources as soon as this update finishes");
     }
-
-    bool _guideRedo;
 
     void GuideUp_Click(object sender, RoutedEventArgs e) => MoveGuide(ItemOf(sender), -1);
     void GuideDown_Click(object sender, RoutedEventArgs e) => MoveGuide(ItemOf(sender), 1);

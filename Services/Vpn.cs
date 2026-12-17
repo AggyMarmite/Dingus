@@ -103,9 +103,12 @@ public static partial class Vpn
     };
 
     /// <summary>The config to bring up: the location's file, with the DNS setting applied.</summary>
-    static string ConfigFor(Location l)
+    internal static string ConfigFor(Location l)
     {
         var text = File.ReadAllText(l.File).Replace("\r\n", "\n");
+        // Lines only Linux's wg-quick understands (scripts, routing table, saving): NetworkManager won't import a file
+        // with them, and WireGuard for Windows refuses to start the tunnel unless scripts are switched on for the whole PC.
+        text = Regex.Replace(text, @"^\s*(PreUp|PostUp|PreDown|PostDown|Table|SaveConfig)\s*=.*$\n?", "", RegexOptions.Multiline | RegexOptions.IgnoreCase);
         var dns = DnsFor(S.VpnDns);
         if (dns != null)
         {
@@ -137,8 +140,25 @@ public static partial class Vpn
     public static void Startup()
     {
         _watch ??= new Timer(_ => _ = WatchAsync(), null, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10));
-        if (S.VpnOn && S.VpnConnectOnStart && Locations().Count > 0) _ = TurnOnAsync();
-        else if (S.VpnOn) { S.VpnOn = false; SettingsStore.Save(); }
+        if (S.VpnOn && S.VpnConnectOnStart && Locations().Count > 0) { _ = TurnOnAsync(); return; }
+        if (S.VpnOn) { S.VpnOn = false; SettingsStore.Save(); }
+        // Not connecting now: make sure no tunnel was left up from last time (it would still cover the whole PC
+        // while Dingus says the VPN is off).
+        if (Backend.Problem == null)
+            _ = Task.Run(async () => { try { if (await Backend.IsUpAsync()) await Backend.DownAsync(); } catch (Exception ex) { Log.Error(ex); } });
+    }
+
+    /// <summary>
+    /// Dingus is closing: the tunnel comes down with it, so the PC isn't left on the VPN without Dingus. (Whether it was
+    /// on is kept, so "Connect when Dingus starts" turns it back on next time.) Waits a few seconds at most.
+    /// </summary>
+    public static void Shutdown()
+    {
+        _searchCts?.Cancel();
+        _watch?.Dispose();
+        if (Status == State.Off && !S.VpnOn) return;
+        try { Task.Run(() => Backend.DownAsync()).Wait(TimeSpan.FromSeconds(8)); }
+        catch (Exception ex) { Log.Error(ex); }
     }
 
     /// <summary>Turns the VPN on with the chosen location (or the first). Returns a problem to show, or null.</summary>
@@ -226,7 +246,12 @@ public static partial class Vpn
     }
 
     /// <summary>The playlist signs in through this location, and the last channel you watched (or another) starts.</summary>
-    static async Task<bool> PlaylistWorksAsync(CancellationToken ct)
+    /// <summary>
+    /// The playlist works through the location in use: it signs in, and channels start – any one of up to three
+    /// (the last one you watched and two others, never <paramref name="exclude"/>), so one dead channel can't make a
+    /// good location look blocked. A wrong login or a server error isn't the location's fault, so it counts as working.
+    /// </summary>
+    static async Task<bool> PlaylistWorksAsync(CancellationToken ct, string exclude = null)
     {
         var ds = DataService.Instance;
         var p = ds.Active;
@@ -237,26 +262,55 @@ public static partial class Vpn
             {
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 cts.CancelAfter(TimeSpan.FromSeconds(10));
-                await new XtreamClient(p).LoginAsync(cts.Token);
+                var acc = await new XtreamClient(p).LoginAsync(cts.Token);
+                // Every connection in use (another device watching): channels can't be tried without one, so signing
+                // in through this location is the test – it did.
+                if (acc != null && acc.MaxConnections > 0 && acc.ActiveConnections >= acc.MaxConnections) return true;
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-            catch { return false; }
+            catch (Exception ex) when (Failover.Refused(ex) || Unreachable(ex)) { return false; }
+            catch (Exception ex) { Log.Error(ex); } // (not this location's doing: carry on to the channels)
         }
-        // A channel actually starts: the last one watched, else one from the list.
         var chans = ds.Catalog.Channels;
-        var ch = chans.FirstOrDefault(c => c.Id == S.LastChannelId) ?? (chans.Count > 0 ? chans[Random.Shared.Next(chans.Count)] : null);
-        var url = ch == null ? null : ds.StreamUrl(ch);
-        if (url == null) return true;
-        try
+        if (chans.Count == 0) return true;
+        var urls = new List<string>();
+        void Try(Channel c)
         {
-            using var c = new HttpClient { Timeout = TimeSpan.FromSeconds(7) };
-            c.DefaultRequestHeaders.UserAgent.ParseAdd("VLC/3.0.20 LibVLC/3.0.20");
-            using var r = await c.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
-            int code = (int)r.StatusCode;
-            return code is >= 200 and < 400 || code == 404; // (a 404 is that one channel, not the location)
+            var u = c == null ? null : ds.StreamUrl(c);
+            if (u != null && u != exclude && !urls.Contains(u)) urls.Add(u);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch { return false; }
+        Try(chans.FirstOrDefault(c => c.Id == S.LastChannelId));
+        for (int n = 0; n < 12 && urls.Count < 3; n++) Try(chans[Random.Shared.Next(chans.Count)]);
+        if (urls.Count == 0) return true;
+        foreach (var url in urls)
+        {
+            try
+            {
+                using var c = new HttpClient { Timeout = TimeSpan.FromSeconds(7) };
+                c.DefaultRequestHeaders.UserAgent.ParseAdd("VLC/3.0.20 LibVLC/3.0.20");
+                using var r = await c.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+                int code = (int)r.StatusCode;
+                if (code is >= 200 and < 400) return true;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch { }
+        }
+        return false;
+    }
+
+    static bool Unreachable(Exception ex) =>
+        ex is HttpRequestException or TaskCanceledException or TimeoutException or IOException or System.Net.Sockets.SocketException
+        || Failover.IsDown(ex);
+
+    /// <summary>
+    /// A channel failed through the VPN: is it the location (look for another), or just that channel? True only when
+    /// the playlist itself doesn't work through this location – the login is refused, or no other channel starts.
+    /// </summary>
+    public static async Task<bool> LocationBlockedAsync(string failingUrl)
+    {
+        if (!S.VpnOn || !S.VpnAutoFind || Status != State.On || DateTime.UtcNow < _restUntilUtc) return false;
+        try { return !await PlaylistWorksAsync(CancellationToken.None, failingUrl); }
+        catch (Exception ex) { Log.Error(ex); return false; }
     }
 
     static void Remember(Location loc)
@@ -286,19 +340,28 @@ public static partial class Vpn
         _drops++;
         Set(State.Dropped);
         var (ok, _) = await ConnectAsync(Current, checkPlaylist: false, CancellationToken.None);
-        if (!ok && S.VpnAutoFind && _drops >= 3) StartSearch(Current);
+        if (!ok && S.VpnAutoFind && _drops >= 3 && DateTime.UtcNow >= _restUntilUtc) StartSearch(Current);
     }
 
     /// <summary>The playlist or a stream isn't working through the VPN: look for a location that works (when that's on).</summary>
     public static void Blocked()
     {
-        if (!S.VpnOn || !S.VpnAutoFind || Status == State.Searching) return;
+        if (!S.VpnOn || !S.VpnAutoFind || Status == State.Searching || DateTime.UtcNow < _restUntilUtc) return;
         StartSearch(Current);
     }
+
+    /// <summary>After a full round where no location worked: the playlist itself is most likely down, so no more switching until then.</summary>
+    static DateTime _restUntilUtc;
 
     public static bool Searching => Status == State.Searching;
 
     /// <summary>Keeps trying other locations, a few at a time, until one works with the playlist (or the VPN's turned off).</summary>
+    /// <summary>
+    /// Tries other locations, best first, until one works with the playlist. If a whole round finds none, the
+    /// playlist itself is most likely down (not the VPN): it goes back to where it started and rests for 10 minutes –
+    /// no more switching, which on a computer changes the whole PC's connection – then checks again, and only if the
+    /// playlist still doesn't work there does it try another round. Stops when the VPN is turned off.
+    /// </summary>
     static void StartSearch(Location from)
     {
         _searchCts?.Cancel();
@@ -312,6 +375,7 @@ public static partial class Vpn
                 while (!ct.IsCancellationRequested && S.VpnOn)
                 {
                     var all = Locations();
+                    if (all.Count == 0) return;
                     // Ones that worked before first, then the rest; the one that just failed last.
                     var order = all.OrderBy(l => S.VpnWorked.IndexOf(l.Name) is var i && i >= 0 ? i : 1000)
                         .ThenBy(l => l.Name == from?.Name ? 1 : 0).ToList();
@@ -322,9 +386,24 @@ public static partial class Vpn
                         var (ok, _) = await ConnectAsync(loc, checkPlaylist: true, ct, $"Trying {loc.Name}…  ·  {tried} tried so far");
                         if (ok) return;
                     }
-                    // Tried them all: a minute's rest, then round again.
-                    Set(State.Searching, $"None worked yet  ·  {tried} tried  ·  trying again shortly");
-                    await Task.Delay(TimeSpan.FromSeconds(60), ct);
+                    if (ct.IsCancellationRequested || !S.VpnOn) return;
+
+                    // None worked: most likely the playlist is down, not the location. Back to where it started and rest.
+                    var home = from != null && all.Any(l => l.Name == from.Name) ? all.First(l => l.Name == from.Name) : order[0];
+                    _restUntilUtc = DateTime.UtcNow.AddMinutes(10);
+                    var (back, _) = await ConnectAsync(home, checkPlaylist: false, ct);
+                    if (back) Set(State.On, $"{home.Name}  ·  your playlist isn't answering through any location – it may be down. Checking again in 10 minutes");
+                    else Set(State.Searching, $"None worked yet  ·  {tried} tried  ·  checking again in 10 minutes");
+                    await Task.Delay(TimeSpan.FromMinutes(10), ct);
+                    if (Current != null && Status == State.On && await PlaylistWorksAsync(ct))
+                    {
+                        _restUntilUtc = default;
+                        Set(State.On);
+                        Switched?.Invoke(); // (it's working again: waiting streams start)
+                        return;
+                    }
+                    _restUntilUtc = default;
+                    from = Current ?? home;
                 }
             }
             catch (OperationCanceledException) { }

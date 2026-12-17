@@ -123,6 +123,7 @@ public partial class App : Application
             SettingsStore.Save();
             HistoryStore.SaveNow();
             DisplayRate.Restore();
+            Vpn.Shutdown(); // the tunnel comes down with Dingus
         }
         base.OnExit(e);
     }

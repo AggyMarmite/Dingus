@@ -68,21 +68,40 @@ public partial class HomeView : UserControl, IPage
     int _titleRowsToken;
 
     /// <summary>Trending films and shows and "Because you watched…", from the film database (each shown when it's ready).</summary>
+    DateTime _titleRowsBuiltUtc;
+    object _titleRowsCatalog;
+    List<WideCard> _keptTrendFilms, _keptTrendShows, _keptBecause;
+    string _keptBecauseTitle;
+
     async void BuildTitleRows()
     {
+        // Built recently for the same playlist: the same cards (pictures and logos already found) go straight back.
+        if (_keptTrendFilms != null && ReferenceEquals(_titleRowsCatalog, DataService.Instance.Catalog) && DateTime.UtcNow - _titleRowsBuiltUtc < TimeSpan.FromMinutes(30))
+        {
+            TrendFilmsList.ItemsSource = _keptTrendFilms;
+            TrendFilmsSection.Visibility = _keptTrendFilms.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            TrendShowsList.ItemsSource = _keptTrendShows;
+            TrendShowsSection.Visibility = _keptTrendShows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            BecauseList.ItemsSource = _keptBecause;
+            BecauseHeader.Text = $"Because you watched {_keptBecauseTitle}";
+            BecauseSection.Visibility = _keptBecauseTitle != null && _keptBecause.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            return;
+        }
         int token = ++_titleRowsToken;
+        List<WideCard> films = new(), shows = new();
         void Ui(Action a) => Dispatcher.BeginInvoke(a, DispatcherPriority.Background);
-        async Task Fill(Task<List<WideCard>> t, ItemsControl list, FrameworkElement section)
+        async Task<List<WideCard>> Fill(Task<List<WideCard>> t, ItemsControl list, FrameworkElement section)
         {
             List<WideCard> cards;
-            try { cards = await t; } catch (Exception ex) { Log.Error(ex); return; }
-            if (token != _titleRowsToken || !_shown) return;
+            try { cards = await t; } catch (Exception ex) { Log.Error(ex); return null; }
+            if (token != _titleRowsToken || !_shown) return null;
             list.ItemsSource = cards;
             section.Visibility = cards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             TitleRows.FillImages(cards, Ui);
+            return cards;
         }
-        await Fill(TitleRows.ChartAsync(Tmdb.Trending, false), TrendFilmsList, TrendFilmsSection);
-        await Fill(TitleRows.ChartAsync(Tmdb.Trending, true), TrendShowsList, TrendShowsSection);
+        films = await Fill(TitleRows.ChartAsync(Tmdb.Trending, false), TrendFilmsList, TrendFilmsSection);
+        shows = await Fill(TitleRows.ChartAsync(Tmdb.Trending, true), TrendShowsList, TrendShowsSection);
         try
         {
             // The film or show you watched most recently.
@@ -95,6 +114,12 @@ public partial class HomeView : UserControl, IPage
             BecauseHeader.Text = $"Because you watched {title}";
             BecauseSection.Visibility = title != null && cards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             TitleRows.FillImages(cards, Ui);
+            if (films != null && shows != null)
+            {
+                _keptTrendFilms = films; _keptTrendShows = shows; _keptBecause = cards; _keptBecauseTitle = title;
+                _titleRowsCatalog = DataService.Instance.Catalog;
+                _titleRowsBuiltUtc = DateTime.UtcNow;
+            }
         }
         catch (Exception ex) { Log.Error(ex); }
     }

@@ -144,7 +144,8 @@ public static class TitleRows
             var known = Tmdb.CachedRatings(tv, p.Id);
             if (known != null) { p.Age = known.Age; p.Score = Tmdb.ScoreText(known); continue; }
             if (!Tmdb.Enabled) continue;
-            lock (Asked) if (!Asked.Add((tv ? "t:" : "m:") + p.Id)) continue;
+            var askKey = (tv ? "t:" : "m:") + p.Id;
+            lock (Asked) if (!Asked.Add(askKey)) continue;
             var year = p.Source is Movie m ? m.Year : (p.Source as Series)?.Year;
             _ = Task.Run(async () =>
             {
@@ -153,8 +154,10 @@ public static class TitleRows
                 {
                     var r = await Tmdb.RatingsAsync(tv, p.Id, p.Title, year, null);
                     if (r != null) ui(() => { p.Age = r.Age; p.Score = Tmdb.ScoreText(r); });
+                    // The lookup failed (a network blip, not "not found"): it may be asked again next time it's on screen.
+                    else if (!Tmdb.RatingsKnown(tv, p.Id)) lock (Asked) Asked.Remove(askKey);
                 }
-                catch { }
+                catch { lock (Asked) Asked.Remove(askKey); }
                 finally { Gate.Release(); }
             });
         }

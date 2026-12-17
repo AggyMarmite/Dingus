@@ -52,7 +52,7 @@ sealed class WindowsVpn : IVpnBackend
         Directory.CreateDirectory(Path.GetTempPath());
         var placeholder = Path.Combine(Path.GetTempPath(), "dingus-vpn-first.conf");
         var first = Vpn.Locations().FirstOrDefault();
-        File.WriteAllText(placeholder, first != null ? File.ReadAllText(first.File) : "");
+        File.WriteAllText(placeholder, first != null ? Vpn.ConfigFor(first) : "");
         var script = Path.Combine(Path.GetTempPath(), "dingus-vpn-setup.cmd");
         File.WriteAllText(script, string.Join("\r\n",
             "@echo off",

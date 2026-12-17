@@ -68,7 +68,7 @@
                         <Button DockPanel.Dock="Right" Content="Full refresh" Click="FullRefresh_Click" VerticalAlignment="Center"/>
                         <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Full refresh" FontWeight="SemiBold"/>
-                            <TextBlock Text="Clears everything saved for this playlist and downloads it all again from the main server. Continue watching and My List are kept."
+                            <TextBlock Text="Downloads everything for this playlist again from the main server. What you have now is only replaced once the new copy has arrived. Continue watching and My List are kept."
                                        TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,3,0,0"/>
                         </StackPanel>
                     </DockPanel>

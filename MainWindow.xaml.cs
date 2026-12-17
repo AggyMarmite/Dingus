@@ -1016,6 +1016,7 @@ public partial class MainWindow : Window
             return true;
         }
         _startArchiveAtUtc = null;
+        if (HoldForVpn(url)) return true; // (kill switch: starts by itself once the VPN's connected)
         DownloadService.MakeRoomToWatch(); // a download steps aside if your plan would have no connection left
         try { _svc.Play(url, true, 0, PictureFor(_variants[_variantIdx])); }
         catch (Exception ex) { ShowToast(ex.Message); return false; }
@@ -1197,9 +1198,14 @@ public partial class MainWindow : Window
         var h = resume ? HistoryStore.Get(item.ResumeKey) : null;
         if (h != null && h.CanResume) start = Math.Max(0, h.PositionMs - 3000); // a few seconds of context
 
-        if (!item.Url.StartsWith("file:")) DownloadService.MakeRoomToWatch();
-        try { _svc.Play(item.Url, false, start); }
-        catch (Exception ex) { ShowToast(ex.Message); return; }
+        bool held = !item.Url.StartsWith("file:") && Vpn.HoldStreams; // kill switch: nothing starts outside the VPN
+        if (!item.Url.StartsWith("file:") && !held) DownloadService.MakeRoomToWatch();
+        if (held) _svc?.Stop();
+        else
+        {
+            try { _svc.Play(item.Url, false, start); }
+            catch (Exception ex) { ShowToast(ex.Message); return; }
+        }
 
         _previewActive = false;
         _nowLive = false;
@@ -1213,6 +1219,7 @@ public partial class MainWindow : Window
         HideUpNext();
         ResetHealth();
         SetBuffering("Loading…");
+        if (held) HoldForVpn(item.Url);
         OnPlaybackStarted();
 
         if (_playerMode && !_mini) { ConfigureChrome(); UpdateChromeText(); ShowChrome(); }
@@ -2232,7 +2239,7 @@ public partial class MainWindow : Window
     async void Reconnect()
     {
         var url = _currentUrl;
-        if (url == null || _svc == null || _backupBusy || _waitingForSlot) return;
+        if (url == null || _svc == null || _backupBusy || _waitingForSlot || _waitingForVpn) return;
 
         // Merged channel: move on to the next version straight away instead of hammering this one.
         if (_nowLive && _variantIdx + 1 < _variants.Count) // (straight to the next version: no retrying one that's stuck)
@@ -2272,14 +2279,25 @@ public partial class MainWindow : Window
                 _slotWaited = true;
                 if (await WaitForFreeConnection(url) || _currentUrl != url) return;
             }
-            // Through the VPN: most likely this location is blocked – find one that works and carry on from there.
+            // Through the VPN: is it this location (find one that works and carry on from there), or just this channel?
+            // Only when the playlist itself doesn't work here – the login refused, or no other channel starts – is it
+            // the location; one dead channel mustn't send the whole PC hunting for another VPN location.
             if (SettingsStore.Current.VpnOn && SettingsStore.Current.VpnAutoFind && !url.StartsWith("file:"))
             {
-                _waitingForVpn = true;
-                _reconnecting = true;
-                Vpn.Blocked();
-                SetBuffering("Finding a VPN location that works with your playlist…\n" + Vpn.Note);
-                return;
+                _reconnecting = _backupBusy = true; // (no second check starts meanwhile)
+                SetBuffering("Checking whether it's the VPN location…");
+                bool blocked;
+                try { blocked = await Vpn.LocationBlockedAsync(url); }
+                finally { _backupBusy = false; }
+                if (_currentUrl != url) return; // you changed channel meanwhile
+                if (blocked)
+                {
+                    _waitingForVpn = true;
+                    Vpn.Blocked();
+                    SetBuffering("Finding a VPN location that works with your playlist…\n" + Vpn.Note);
+                    return;
+                }
+                _reconnecting = false;
             }
             _reconnecting = false;
             SetBuffering(null);
@@ -2314,6 +2332,7 @@ public partial class MainWindow : Window
 
         long resumeAt = _nowLive ? 0 : Math.Max(0, _lastVodTime - 2000);
         if (_nowLive && _svc.Source == LiveSource.Archive) { SeekLiveTo(LivePositionUtc); _lastProgressUtc = DateTime.UtcNow; return; }
+        if (HoldForVpn(url)) return; // (kill switch: carries on by itself once the VPN's connected)
         if (!url.StartsWith("file:")) DownloadService.MakeRoomToWatch();
         try { _svc.Play(url, _nowLive, resumeAt, _nowLive ? PictureFor(_variants.Count > _variantIdx ? _variants[_variantIdx] : _nowChannel) : null); }
         catch (Exception ex) { Log.Error(ex); }
@@ -2805,6 +2824,22 @@ public partial class MainWindow : Window
             SetBuffering("Waiting for the VPN – nothing plays outside it (Settings → VPN)");
             _waitingForVpn = true;
         }
+    }
+
+    /// <summary>
+    /// The kill switch: while the VPN is meant to be on but isn't connected, nothing starts outside it. The stream is
+    /// kept as the one to play, and starts by itself once the VPN is connected (or turned off). True when held.
+    /// </summary>
+    bool HoldForVpn(string url)
+    {
+        if (url == null || url.StartsWith("file:") || !Vpn.HoldStreams) return false;
+        _svc?.Stop();
+        _currentUrl = url;
+        ResetHealth();
+        _waitingForVpn = true;
+        _reconnecting = true; // (so the health check doesn't try to reconnect meanwhile)
+        SetBuffering("Waiting for the VPN – nothing plays outside it (Settings → VPN)");
+        return true;
     }
 
     /// <summary>Connected to a location that works: a stream that was waiting (or stopped) starts again.</summary>

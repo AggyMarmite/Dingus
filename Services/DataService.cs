@@ -144,6 +144,18 @@ public sealed class DataService
     {
         IsBusy = busy;
         BusyChanged?.Invoke(busy, text);
+        // A guide update asked for while busy (the guide sources changed): now, wherever you are in Dingus.
+        if (!busy && _epgRedo) { _epgRedo = false; _uiPost(() => _ = RefreshEpgAsync()); }
+    }
+
+    bool _epgRedo;
+
+    /// <summary>Updates the TV guide now, or as soon as the update that's running has finished. True if it's now.</summary>
+    public bool RefreshEpgSoon()
+    {
+        if (IsBusy) { _epgRedo = true; return false; }
+        _ = RefreshEpgAsync();
+        return true;
     }
 
     // ---------------------------------------------------------------- loading
@@ -296,24 +308,19 @@ public sealed class DataService
     }
 
     /// <summary>
-    /// Full refresh: forgets the saved channels, films, shows, TV guide and server choice for the playlist in use and
-    /// downloads it all again from the main server. Continue watching and My List are kept.
+    /// Full refresh: everything for the playlist in use – channels, films, shows and the TV guide – downloaded again
+    /// from the main server first. Nothing saved is thrown away until the new copy has arrived, so if the download
+    /// fails (offline, server down) you keep what you had. Continue watching and My List are kept either way.
     /// </summary>
     public async Task FullRefreshAsync()
     {
         var p = Active;
         if (p == null) return;
-        _cts.Cancel();
-        while (IsBusy) await Task.Delay(100);
-        var dir = AppPaths.PlaylistDir(p.Id);
-        foreach (var name in new[] { "catalog.json", "catalog.bin", "epg.xml" })
-            try { var path = Path.Combine(dir, name); if (File.Exists(path)) File.Delete(path); } catch (Exception ex) { Log.Error(ex); }
-        try { foreach (var f in Directory.GetFiles(dir, "epg*")) File.Delete(f); } catch { }
-        p.ActiveServerIndex = 0;
-        p.LastRefreshUtc = default;
-        p.LastEpgRefreshUtc = default;
+        while (IsBusy) await Task.Delay(100); // (an update already running finishes first)
+        p.ActiveServerIndex = 0; // the main server first again
         SettingsStore.Save();
-        await LoadActiveAsync(refreshNow: true);
+        await RefreshAsync(includeGuide: true); // replaces the saved copies only when the new ones arrive
+        if (_refreshFailed) Message?.Invoke("Full refresh didn't finish – you still have everything from before. Try again in a moment.");
     }
 
     bool _refreshFailed;
@@ -344,7 +351,7 @@ public sealed class DataService
     }
 
     static readonly System.Text.RegularExpressions.Regex CatQualityRx = new(
-        @"\b(?:hevc|h\.?265|x265|fhd|uhd|4k|hd|sd|50\s*fps|60\s*fps|raw|backup|b/u|vip|plus)\b|\+",
+        @"\b(?:hevc|h\.?265|x265|fhd|uhd|4k|hd|sd|50\s*fps|60\s*fps|raw|backup|b/u)\b",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
     static readonly System.Text.RegularExpressions.Regex CatSpaceRx = new(@"[\s\-–:|/]+", System.Text.RegularExpressions.RegexOptions.Compiled);
 
@@ -359,13 +366,21 @@ public sealed class DataService
     /// </summary>
     static void MergeCategories(CatalogData d)
     {
+        _mergedMembers = new();
         if (!SettingsStore.Current.MergeCategories || d.LiveCategories.Count < 2) return;
+        // Only categories treated the same are merged: a hidden or parental-locked one is never merged with one you can
+        // see (its channels would show), nor the other way round.
+        var hidden = Instance.HiddenSet("live", includeLocked: false);
+        var locked = Parental.LockedSet("live");
         var groups = new List<List<Category>>();
         var byKey = new Dictionary<string, List<Category>>();
         foreach (var c in d.LiveCategories)
         {
             var k = CategoryKey(c.Name);
-            if (k.Length == 0) k = "\0" + c.Id;
+            // A name that's little more than a quality word ("UK| HD", "UK| SD", "4K") stays a category of its own.
+            if (k.Replace(" ", "").Length < 4) k = "\0" + c.Id;
+            if (hidden.Contains(c.Id)) k += "\0hidden";
+            if (locked.Contains(c.Id)) k += "\0locked";
             if (!byKey.TryGetValue(k, out var g)) { byKey[k] = g = new List<Category>(1); groups.Add(g); }
             g.Add(c);
         }
@@ -404,6 +419,7 @@ public sealed class DataService
         int merged = d.LiveCategories.Count - groups.Count;
         d.Channels = channels;
         d.LiveCategories = groups.Select(g => g[0]).ToList();
+        _mergedMembers = groups.Where(g => g.Count > 1).ToDictionary(g => g[0].Id, g => g.Select(c => c.Id).ToList());
         Log.Info($"Merged {merged} matching categor{(merged == 1 ? "y" : "ies")}");
     }
 
@@ -682,13 +698,26 @@ public sealed class DataService
         return set;
     }
 
+    /// <summary>Live TV categories merged into one (Merge matching categories): the one shown → every category in it.</summary>
+    static Dictionary<string, List<string>> _mergedMembers = new();
+
+    /// <summary>
+    /// The categories behind one on screen: itself, or – for a merged Live TV category – every category merged into
+    /// it, so hiding or locking it hides or locks them all (and they stay together next time).
+    /// </summary>
+    public IEnumerable<string> MembersOf(string kind, string categoryId) =>
+        kind == "live" && categoryId != null && _mergedMembers.TryGetValue(categoryId, out var m) ? m : new[] { categoryId };
+
     public void SetHidden(string kind, string categoryId, bool hidden)
     {
         var p = Active;
         if (p == null) return;
-        var key = kind + ":" + categoryId;
-        p.HiddenCategories.Remove(key);
-        if (hidden) p.HiddenCategories.Add(key);
+        foreach (var id in MembersOf(kind, categoryId))
+        {
+            var key = kind + ":" + id;
+            p.HiddenCategories.Remove(key);
+            if (hidden) p.HiddenCategories.Add(key);
+        }
         if (kind == "live") _liveHiddenChanged = true;
         SettingsStore.Save();
         _catDebounce.Stop();
@@ -699,7 +728,7 @@ public sealed class DataService
     {
         var p = Active;
         if (p == null) return;
-        var keys = categoryIds.Select(id => kind + ":" + id).ToList();
+        var keys = categoryIds.SelectMany(id => MembersOf(kind, id)).Select(id => kind + ":" + id).ToList();
         var set = new HashSet<string>(p.HiddenCategories);
         foreach (var k in keys) { if (hidden) set.Add(k); else set.Remove(k); }
         p.HiddenCategories = set.ToList();

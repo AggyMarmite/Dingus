@@ -60,7 +60,7 @@
                         </ItemsControl>
                     </StackPanel>
                     <StackPanel x:Name="NowSection">
-                        <TextBlock Classes="section" Text="POPULAR ON NOW" Margin="8,14,0,8"/>
+                        <TextBlock Classes="section" Text="ON NOW ON YOUR CHANNELS" Margin="8,14,0,8"/>
                         <ItemsControl x:Name="NowResults" ItemsPanel="{StaticResource Row}"/>
                     </StackPanel>
                     <StackPanel x:Name="PopularSection">
