@@ -761,25 +761,54 @@ public sealed class DataService
     /// <summary>The playlist's own Live TV categories (before merging), for choosing one to merge.</summary>
     public IReadOnlyList<Category> RawLiveCategories => _rawLive;
 
+    /// <summary>
+    /// The Live TV categories as they show (already merged ones once, under their shown name), in your order – what
+    /// "Merge a category" offers.
+    /// </summary>
+    public List<Category> ShownLiveCategories() => CategoryOrder.Apply("live", Catalog.LiveCategories);
+
     public string LiveCategoryName(string id) =>
         _rawLive.FirstOrDefault(c => c.Id == id)?.Name ?? Catalog.LiveCategories.FirstOrDefault(c => c.Id == id)?.Name;
 
     public record CategoryMerge(string From, string FromName, string Into, string IntoName, string Note);
 
-    /// <summary>Your merges, for Settings (ones whose categories are no longer in the playlist say so).</summary>
+    /// <summary>
+    /// Your merges, for Settings (ones whose categories are no longer in the playlist say so). Categories that show as one
+    /// (Merge matching categories) and went into the same one are one row, under the name they show as; its
+    /// <see cref="CategoryMerge.From"/> is each of their ids, one per line.
+    /// </summary>
     public List<CategoryMerge> CategoryMerges()
     {
         var p = Active;
         if (p == null) return new();
-        return p.CategoryMerges.Select(kv =>
+        bool auto = SettingsStore.Current.MergeCategories;
+        var order = new Dictionary<string, int>();
+        for (int i = 0; i < _rawLive.Count; i++) order.TryAdd(_rawLive[i].Id, i);
+        string GroupKey(string id, string name)
         {
-            var from = LiveCategoryName(kv.Key);
-            var into = LiveCategoryName(kv.Value);
-            string note = from == null || into == null ? "not in this playlist now"
-                : _manualStats.TryGetValue(kv.Key, out var st) ? $"{st.Joined:N0} joined · {st.Added:N0} new"
-                : "not merged (one's locked)";
-            return new CategoryMerge(kv.Key, from ?? "Category " + kv.Key, kv.Value, into ?? "Category " + kv.Value, note);
-        }).OrderBy(m => m.FromName, StringComparer.OrdinalIgnoreCase).ToList();
+            if (!auto || name == null) return "\0" + id;
+            var k = CategoryKey(name);
+            return k.Replace(" ", "").Length < 4 ? "\0" + id : k;
+        }
+        return p.CategoryMerges
+            .GroupBy(kv => (kv.Value, GroupKey(kv.Key, LiveCategoryName(kv.Key))))
+            .Select(g =>
+            {
+                var froms = g.Select(kv => kv.Key).OrderBy(id => order.TryGetValue(id, out var o) ? o : int.MaxValue).ToList();
+                var from = LiveCategoryName(froms[0]);
+                var into = LiveCategoryName(g.Key.Value);
+                string note;
+                if (from == null || into == null) note = "not in this playlist now";
+                else if (froms.Any(id => _manualStats.ContainsKey(id)))
+                {
+                    int joined = froms.Sum(id => _manualStats.TryGetValue(id, out var st) ? st.Joined : 0);
+                    int added = froms.Sum(id => _manualStats.TryGetValue(id, out var st) ? st.Added : 0);
+                    note = $"{joined:N0} joined · {added:N0} new";
+                }
+                else note = "not merged (one's locked)";
+                return new CategoryMerge(string.Join("\n", froms), from ?? "Category " + froms[0], g.Key.Value, into ?? "Category " + g.Key.Value, note);
+            })
+            .OrderBy(m => m.FromName, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     /// <summary>The categories <paramref name="from"/> can be merged into: any but itself and ones merged into it.</summary>
@@ -787,7 +816,8 @@ public sealed class DataService
     {
         var manual = Active?.CategoryMerges;
         var ids = new HashSet<string>(_rawLive.Select(c => c.Id));
-        return _rawLive.Where(c => c.Id != from && ManualTarget(manual, ids, c.Id) != from
+        var mine = new HashSet<string>(MembersOf("live", from)); // (and what's already merged with it)
+        return ShownLiveCategories().Where(c => c.Id != from && !mine.Contains(c.Id) && ManualTarget(manual, ids, c.Id) != from
                                    && !(manual != null && Reaches(manual, ids, c.Id, from))).ToList();
     }
 
@@ -853,7 +883,8 @@ public sealed class DataService
     {
         var p = Active;
         if (p == null || string.IsNullOrEmpty(from)) return;
-        if (into == null) p.CategoryMerges.Remove(from);
+        if (into == null)
+            foreach (var id in from.Split('\n')) p.CategoryMerges.Remove(id); // (a row in Your merges can be several)
         else
             // (A category that shows merged with others – matching ones – goes in with all of them.)
             foreach (var id in MembersOf("live", from).ToList())
