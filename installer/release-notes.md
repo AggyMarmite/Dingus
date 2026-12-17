@@ -1,3 +1,10 @@
+## What's new in Dingus 0.15.56
+
+* Windows & Linux: several TV guide sources, in your own priority order.
+* Windows & Linux: merge matching categories and remove divider channels.
+* Windows & Linux: smoother full screen, better title logos and VPN fixes.
+* Bug fixes and other improvements.
+
 ## What's new in Dingus 0.15.55
 
 * Windows & Linux: richer film and TV pages, with logos, ratings and cast.
