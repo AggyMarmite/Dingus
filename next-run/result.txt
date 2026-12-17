@@ -1,0 +1,61 @@
+Playlist: 30,000 channels · 80,000 films · 15,000 shows · guide for 6,488 channels (333,174 programme slots)
+
+Window open                             713 ms   (from starting Dingus) longest wait 0 ms
+Saved playlist on screen              1,031 ms
+Playlist loaded                       3,754 ms
+TV guide loaded                       1,397 ms
+While loading                                    longest freeze 650 ms · 4 freezes over 0.1 s (total 1.6 s) · memory clean-up paused 380 ms (5 full) · memory 405 MB
+
+Home                                      1 ms   longest wait 30 ms · memory 408 MB
+Live TV                                 303 ms   longest freeze 369 ms · 1 freeze over 0.1 s (total 0.4 s) · memory 412 MB
+Live TV: scroll 40 pages              5,207 ms   longest freeze 108 ms · 2 freezes over 0.1 s (total 0.2 s) · memory clean-up paused 188 ms (2 full) · memory 65 MB
+Live TV: On now                          96 ms   longest wait 51 ms · memory 133 MB
+Live TV: Tonight                         96 ms   longest wait 49 ms · memory 146 MB
+Live TV: back to the guide              140 ms   longest freeze 123 ms · 1 freeze over 0.1 s (total 0.1 s) · memory 155 MB
+Films                                   292 ms   longest freeze 262 ms · 1 freeze over 0.1 s (total 0.3 s) · memory clean-up paused 70 ms (0 full) · memory 257 MB
+Films: scroll 30 pages                3,043 ms   longest freeze 101 ms · 1 freeze over 0.1 s (total 0.1 s) · memory clean-up paused 46 ms (2 full) · memory 364 MB
+TV Shows                                131 ms   longest wait 93 ms · memory 378 MB
+TV Shows: scroll 30 pages             2,840 ms   longest freeze 107 ms · 1 freeze over 0.1 s (total 0.1 s) · memory clean-up paused 50 ms (3 full) · memory 362 MB
+Search everything: "the"                602 ms   longest freeze 183 ms · 1 freeze over 0.1 s (total 0.2 s) · memory clean-up paused 22 ms (0 full) · memory 371 MB
+Search everything: "news"               603 ms   longest wait 43 ms · memory 334 MB
+Home again                              279 ms   longest freeze 254 ms · 1 freeze over 0.1 s (total 0.3 s) · memory clean-up paused 34 ms (1 full) · memory 365 MB
+Settings                                135 ms   longest freeze 131 ms · 1 freeze over 0.1 s (total 0.1 s) · memory 353 MB
+Left alone for 8 s                               longest wait 34 ms · memory clean-up paused 99 ms (1 full) · memory 353 → 10 MB
+
+Memory at the end: 12 MB · memory clean-up paused the app 946 ms in all (15 full)
+
+Slowest work (over 30 ms; "window" = the window waits for it, "background" = it doesn't):
+    1,124 ms  background  playlist: downloading and reading vod streams  (loading)
+      573 ms  background  playlist: downloading and reading live streams  (loading)
+      447 ms  background  Live TV: building channel rows  (loading)
+      266 ms  window      job: <>c.<.cctor>b__8_0 → AsyncTaskMethodBuilder+AsyncStateMachineBoxSystem.Threading.Tasks.VoidTaskResult],[Dingus.PerfTest+<RunAsync>d__37.MoveNext (Send)  (Live TV)
+      246 ms  window      job: MediaContext.RenderMessageHandler (Render)  (loading)
+      213 ms  background  playlist: downloading and reading series  (loading)
+      203 ms  background  playlist: comparing with the saved copy  (loading)
+      198 ms  window      job: MediaContext.RenderMessageHandler (Render)  (loading)
+      196 ms  background  guide: loading the saved copy  (loading)
+      162 ms  window      job: MediaContext.AnimatedRenderMessageHandler (Render)  (Home again)
+      156 ms  background  playlist: reading the saved copy  (loading)
+      144 ms  window      job: <>c.<Restart>b__21_0 → System.Windows.Threading.DispatcherTimer (ApplicationIdle)  (Live TV: scroll 40 pages)
+      144 ms  window      memory: compacting  (Live TV: scroll 40 pages)
+      141 ms  window      job: HomeView.Build (Background)  (loading)
+      140 ms  window      Home: building the page  (loading)
+      131 ms  window      job: <>c.<Restart>b__21_0 → System.Windows.Threading.DispatcherTimer (ApplicationIdle)  (left alone)
+      131 ms  window      memory: compacting  (left alone)
+      128 ms  window      job: <>c.<Restart>b__21_0 → System.Windows.Threading.DispatcherTimer (Background)  (Search everything: "the")
+      127 ms  window      job: <>c.<.cctor>b__8_0 → AsyncTaskMethodBuilder+AsyncStateMachineBoxSystem.Threading.Tasks.VoidTaskResult],[Dingus.PerfTest+<RunAsync>d__37.MoveNext (Send)  (Films)
+      122 ms  window      job: MediaContext.RenderMessageHandler (Render)  (Films)
+      103 ms  window      job: <>c.<.cctor>b__8_0 → AsyncTaskMethodBuilder+AsyncStateMachineBoxSystem.Threading.Tasks.VoidTaskResult],[Dingus.Services.DataService+<LoadActiveAsync>d__70.MoveNext (Send)  (loading)
+       94 ms  window      job: <>c.<.cctor>b__8_0 → AsyncTaskMethodBuilder+AsyncStateMachineBoxSystem.Threading.Tasks.VoidTaskResult],[Dingus.Services.DataService+<ReloadEpgAsync>d__71.MoveNext (Send)  (loading)
+       91 ms  window      new guide → HomeView.<.ctor>b__20_3  (loading)
+       91 ms  window      Home: building the page  (loading)
+       87 ms  window      job: MediaContext.RenderMessageHandler (Render)  (Settings)
+       83 ms  window      job: MediaContext.RenderMessageHandler (Render)  (loading)
+       83 ms  window      job: <>c.<.cctor>b__8_0 → AsyncTaskMethodBuilder+AsyncStateMachineBoxSystem.Threading.Tasks.VoidTaskResult],[Dingus.PerfTest+<RunAsync>d__37.MoveNext (Send)  (Home again)
+       81 ms  window      job: MediaContext.RenderMessageHandler (Render)  (Live TV)
+       81 ms  window      new guide → HomeView.<.ctor>b__20_3  (loading)
+       81 ms  window      Home: building the page  (loading)
+       76 ms  window      Home: building the page  (Home again)
+       48 ms  background  playlist: downloading and reading live categories  (loading)
+
+PASSED
