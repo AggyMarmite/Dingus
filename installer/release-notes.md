@@ -1,3 +1,10 @@
+## What's new in Dingus 0.15.57
+
+* Windows & Linux: merge a category into another yourself.
+* Fire TV: steadier VPN and better category merging.
+* Fire TV: safer full refresh and better title logos.
+* Bug fixes and other improvements.
+
 ## What's new in Dingus 0.15.56
 
 * Windows & Linux: several TV guide sources, in your own priority order.
