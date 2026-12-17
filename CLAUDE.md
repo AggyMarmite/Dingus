@@ -23,6 +23,9 @@ app's screens, so it only has to be written once.
 
 ## Releases
 
+- Fire TV (`android/`): don't change it unless Kieran asks for a Fire TV change. A release whose `android/` is unchanged
+  since the last Fire TV build carries no APK, so Fire TVs aren't asked to update; any change there means they are.
+
 - Only publish a release when Kieran says to ("push the update" / "publish"); he may batch changes.
 - Release notes (`installer/release-notes.md`, newest section first) are short, vague, high-level bullets.
 - Another chat may push to this repo too: always `git pull --rebase` before pushing.
