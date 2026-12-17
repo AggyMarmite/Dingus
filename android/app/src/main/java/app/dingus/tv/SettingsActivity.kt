@@ -103,7 +103,7 @@ class SettingsActivity : BaseActivity() {
         refreshRow = row("Update now", { refreshSummary() }) { refresh() }
         row("Update every", { "" }, { hoursName(Store.refreshHours) }) { refreshInterval() }
         toggle("Update when Dingus opens", "Channels, TV guide, films and shows update each time you open Dingus", { Store.refreshOnOpen }) { Store.refreshOnOpen = it }
-        row("Full refresh", { "Clears the saved channels, films, shows and TV guide, then downloads everything again" }, { "›" }) { fullRefresh() }
+        row("Full refresh", { "Downloads everything again from the main server  ·  what you have is only replaced once it's arrived" }, { "›" }) { fullRefresh() }
         if (Vod.available) {
             row("Coming soon alerts", { Upcoming.alerts().size.let { if (it == 0) "None yet  ·  Films or TV Shows → Coming soon → OK on a title" else "$it waiting  ·  OK to see or cancel them" } }, { "›" }) {
                 val all = Upcoming.alerts()
@@ -197,30 +197,33 @@ class SettingsActivity : BaseActivity() {
             .show()
     }
 
-    /** Clears everything saved for the playlist and downloads it all again (favourites, My List, reminders and edits stay). */
+    /** Downloads everything for the playlist again, replacing each part once it has arrived (favourites, My List, reminders and edits stay). */
     private fun fullRefresh() {
         val p = Store.playlist ?: return
-        Dialogs.confirm(this, "Full refresh?", "Dingus clears everything it has saved for ${p.name} and downloads it again: channels, films, shows and the TV guide. This can take a few minutes.\n\nYour favourites, My List, reminders and channel edits are kept.", "Full refresh") {
+        Dialogs.confirm(this, "Full refresh?", "Dingus downloads everything for ${p.name} again from the main server: channels, films, shows and the TV guide. This can take a few minutes.\n\nWhat you have now is only replaced once the new copy has arrived. Your favourites, My List, reminders and channel edits are kept.", "Full refresh") {
             if (refreshing) return@confirm
             refreshing = true
             Ui.test("full-refresh")
-            // (Carries on if you leave Settings: everything saved has already been cleared.)
+            // (Carries on if you leave Settings.) Nothing's cleared first: each part is replaced only once its new
+            // copy has arrived, so a download that fails – the server down, no internet – leaves what was there.
             Background.scope.launch {
                 try {
-                    Notice.working("Full refresh: clearing…")
-                    Repo.clear(); Vod.clear(); Store.guideLoadedAt = 0
+                    Notice.working("Full refresh: downloading…")
                     Failover.backToMain(p) // (starts again from the main server)
+                    Repo.forgetDone()
                     // Films and shows download at the same time as the channels and guide.
-                    val vod = if (Vod.available) listOf(Vod.MOVIES, Vod.SERIES).map { k -> async(Dispatchers.IO) { try { Vod.library(k, fresh = true) } catch (_: Exception) { null } } } else emptyList()
+                    val vod = if (Vod.available) listOf(Vod.MOVIES, Vod.SERIES).map { k -> async(Dispatchers.IO) { try { Vod.libraryFromScratch(k) } catch (_: Exception) { null } } } else emptyList()
                     Repo.refreshChannels(p)
                     Repo.refreshGuide()
-                    vod.forEach { it.await() }
+                    val films = vod.map { it.await() }
+                    // (Details of films and shows fetched again from now on – only once their libraries have come.)
+                    if (films.isNotEmpty() && films.all { it != null }) Vod.forgetDetails()
                     Notice.done("Full refresh done  ·  ${Repo.channels.size} channels")
                     Ui.test("full-refresh done ${Repo.channels.size}")
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e
                 } catch (e: Exception) {
                     Notice.done("Full refresh didn't finish: ${Net.friendly(e)}", 6_000)
-                } finally { refreshing = false; if (!isDestroyed) update() }
+                } finally { runOnUiThread { doneRefreshing(); if (!isDestroyed) update() } }
             }
         }
     }
@@ -608,12 +611,17 @@ class SettingsActivity : BaseActivity() {
         refreshGuideOnly()
     }
 
+    /** A guide address as shown in lists: a username, password or token in it hidden ("password=••••"). */
+    private val secretRx = Regex("""([?&](?:username|user|password|pass|pwd|token|key|auth)=)[^&#]*""", RegexOption.IGNORE_CASE)
+    private val userInfoRx = Regex("""^([a-z][a-z0-9+.-]*://)[^/@\s]+@""", RegexOption.IGNORE_CASE)
+    private fun masked(url: String) = url.replace(secretRx, "$1••••").replace(userInfoRx, "$1••••@")
+
     private fun rawGuides(p: Playlist) = p.epgUrl.split('\n').map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
 
     private fun guideSources() {
         val p = Store.playlist ?: return
         val urls = p.epgUrls
-        val items = urls.mapIndexed { i, u -> "${i + 1}.  $u" } +
+        val items = urls.mapIndexed { i, u -> "${i + 1}.  ${masked(u)}" } +
             ("Provider's guide: " + if (p.useProviderGuide) "On" else "Off") + "+  Add a guide address"
         Dialogs.builder(this).setTitle("TV guide sources  ·  order them in Source priority")
             .setItems(items.toTypedArray()) { _, i ->
@@ -632,14 +640,14 @@ class SettingsActivity : BaseActivity() {
         val raw = rawGuides(p)
         val i = raw.indexOf(url).takeIf { it >= 0 } ?: return
         val opts = listOf("Edit", "Remove")
-        Dialogs.builder(this).setTitle(url)
+        Dialogs.builder(this).setTitle(masked(url))
             .setItems(opts.toTypedArray()) { _, k ->
                 when (opts[k]) {
                     "Edit" -> Dialogs.input(this, "TV guide address", url, "http://…/guide.xml") { u ->
                         if (u.isEmpty()) raw.removeAt(i) else raw[i] = u
                         savePlaylist(p.copy(epgUrl = raw.joinToString("\n")))
                     }
-                    "Remove" -> Dialogs.confirm(this, "Remove this TV guide source?", url, "Remove") { raw.removeAt(i); savePlaylist(p.copy(epgUrl = raw.joinToString("\n"))) }
+                    "Remove" -> Dialogs.confirm(this, "Remove this TV guide source?", masked(url), "Remove") { raw.removeAt(i); savePlaylist(p.copy(epgUrl = raw.joinToString("\n"))) }
                 }
             }
             .show()
@@ -682,19 +690,38 @@ class SettingsActivity : BaseActivity() {
                 Repo.refreshChannels(p)
                 sub(row, "Updating the TV guide…")
                 Repo.refreshGuide()
-                refreshing = false
+                doneRefreshing()
                 Notice.updateDone("Playlist & TV guide updated")
                 update()
             } catch (e: Exception) {
-                refreshing = false
+                doneRefreshing()
                 Notice.updateDone(Failover.updateFailed(e), 8_000)
                 sub(row, Net.friendly(e))
             }
         }
     }
 
+    /**
+     * A guide setting changed (its sources, how much to keep) while an update was already running – one that may have
+     * started with the old setting: the guide updates again once it's finished, even if you've left Settings.
+     */
+    @Volatile private var guideAgain = false
+
+    private fun doneRefreshing() {
+        refreshing = false
+        if (!guideAgain) return
+        guideAgain = false
+        Store.guideLoadedAt = 0 // (if this fails too, the guide's updated the next time Dingus is opened)
+        Ui.test("guide-again")
+        Background.scope.launch {
+            try { Repo.refreshGuide(); runOnUiThread { if (!isDestroyed) update() } }
+            catch (e: Exception) { android.util.Log.w("Dingus", "guide after settings change", e) }
+        }
+    }
+
     private fun refreshGuideOnly(force: Boolean = false) {
-        if (refreshing || Repo.channels.isEmpty()) return
+        if (Repo.channels.isEmpty()) return
+        if (refreshing) { if (!force) guideAgain = true; return }
         refreshing = true
         if (force) Store.guideLoadedAt = 0
         scope.launch {
@@ -703,11 +730,11 @@ class SettingsActivity : BaseActivity() {
                 row?.let { sub(it, "Updating the TV guide…") }
                 if (force) Notice.working("Updating the TV guide…")
                 Repo.refreshGuide()
-                refreshing = false
+                doneRefreshing()
                 if (force) { Notice.done("TV guide updated"); Ui.test("guide-updated") }
                 update()
             } catch (e: Exception) {
-                refreshing = false
+                doneRefreshing()
                 if (force) Notice.done("Couldn't update the TV guide: ${Net.friendly(e)}", 6_000)
                 row?.let { sub(it, "TV guide: ${Net.friendly(e)}") }
             }
@@ -717,17 +744,29 @@ class SettingsActivity : BaseActivity() {
     // ------------------------------------------------------------------ categories, playback, look
 
     private fun hiddenSummary(): String {
-        val n = Store.hidden.size
+        val n = hiddenKeys().size
         return if (n == 0) "None  ·  press ≡ on a category to hide it" else "$n hidden  ·  choose to show them again"
     }
 
+    /** What's hidden, a merged Live TV category once (its categories are hidden and shown again together). */
+    private fun hiddenKeys(): List<String> {
+        val keys = ArrayList<String>()
+        val covered = HashSet<String>()
+        for (k in Store.hidden) {
+            if (k in covered) continue
+            keys.add(k)
+            if (k.startsWith("live:")) Repo.mergedMembers(k.substringAfter(':')).forEach { covered.add("live:$it") }
+        }
+        return keys
+    }
+
     private fun unhide() {
-        val keys = Store.hidden.toList()
+        val keys = hiddenKeys()
         if (keys.isEmpty()) return
         val names = keys.map { k ->
             val kind = k.substringBefore(':'); val id = k.substringAfter(':')
             val name = when (kind) {
-                "live" -> Repo.categories.firstOrNull { it.id == id }?.name
+                "live" -> Repo.categoryName(id).ifEmpty { null }
                 else -> Vod.cached(kind)?.categories?.firstOrNull { it.id == id }?.name
             } ?: "Category $id"
             name + when (kind) { "movies" -> "  (Films)"; "series" -> "  (TV Shows)"; else -> "  (Live TV)" }

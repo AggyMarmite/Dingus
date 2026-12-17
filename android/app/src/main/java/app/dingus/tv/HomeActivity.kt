@@ -485,6 +485,10 @@ class HomeActivity : BaseActivity(), SideMenu.ToTop {
         if (todo.isEmpty()) return
         scope.launch {
             for ((k, m) in todo) try { TitleLogos.find(k, m, Vod.cachedDetails(k, m.id)?.tmdbId) } catch (_: Exception) {}
+            // Couldn't be looked up (no internet, say – it isn't remembered as "none"): tried again in a few minutes,
+            // not never.
+            val failed = todo.filter { (k, m) -> !TitleLogos.knowsLogo(k, m) }.map { (k, m) -> "$k:${m.id}:${m.name}" }
+            if (failed.isNotEmpty()) scope.launch { kotlinx.coroutines.delay(5 * 60_000L); triedSlides.removeAll(failed.toSet()) }
             build()
         }
     }

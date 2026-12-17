@@ -106,8 +106,11 @@ class Hero(
         // Year, UK age badge and TMDB's score (once looked up; the provider's ★ until then), genre.
         val r = Ratings.cached(card.kind, m)
         meta.text = Badges.line(meta.context, d?.year ?: m.year, r, d?.rating?.toFloatOrNull() ?: m.rating, listOfNotNull(d?.genre, card.label), meta.textSize)
-        if (r == null && d != null && TitleLogos.enabled && rated.add("${card.kind}:${m.id}")) scope.launch {
+        val rk = "${card.kind}:${m.id}"
+        if (r == null && d != null && TitleLogos.enabled && rated.add(rk)) scope.launch {
             Ratings.find(card.kind, m, d.tmdbId)?.let { if (showing === card) bindTitle(card, d) }
+            // Couldn't be looked up (it isn't remembered as "none"): tried again in a few minutes, not never.
+            if (!Ratings.knows(card.kind, m)) { kotlinx.coroutines.delay(5 * 60_000L); rated.remove(rk) }
         }
         text.text = d?.plot ?: ""
         Ui.fitLines(text, 2)

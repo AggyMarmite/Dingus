@@ -173,7 +173,7 @@ object Vpn {
 
     /** Adds (or replaces, by name) a config file; checks it's a WireGuard config first. */
     fun addConfig(name: String, text: String) {
-        Config.parse(text.byteInputStream()) // throws if it isn't a usable WireGuard config
+        Config.parse(usable(text).byteInputStream()) // throws if it isn't a usable WireGuard config
         val n = name.trim().ifEmpty { "Location ${configs.size + 1}" }
         configs = configs.filter { it.first != n } + (n to text.trim())
         Ui.test("vpn-imported $n")
@@ -422,8 +422,16 @@ object Vpn {
             AllowedIPs = 0.0.0.0/0
             PersistentKeepalive = 25
         """.trimIndent()
-        return Config.parse(withDns(onlyDingus(text)).byteInputStream())
+        return Config.parse(withDns(onlyDingus(usable(text))).byteInputStream())
     }
+
+    /**
+     * Leaves out the lines meant for running WireGuard on a computer (commands to run before and after connecting,
+     * routing table and firewall-mark settings, saving the config back): they don't apply to an app, and a file
+     * with them (as some providers' downloads have) was turned down as "not a usable config".
+     */
+    private val computerOnlyRx = Regex("""^\s*(?:PreUp|PostUp|PreDown|PostDown|Table|SaveConfig|FwMark)\s*=""", RegexOption.IGNORE_CASE)
+    internal fun usable(text: String): String = text.lines().filterNot { computerOnlyRx.containsMatchIn(it) }.joinToString("\n")
 
     /** A chosen DNS (Settings → VPN → DNS) replaces whatever a config file had. */
     private fun withDns(text: String): String {
@@ -448,6 +456,22 @@ object Vpn {
 
     /** The ending of the message for a location your playlist can't be reached through (see [connect]). */
     const val NO_PLAYLIST = "doesn't work with your playlist"
+
+    /**
+     * Every connection the plan allows is in use (as the provider says, through this location): no channel would
+     * start anywhere, so that's no sign the location's blocked.
+     */
+    private fun planFull(): Boolean {
+        val p = Store.playlist ?: return false
+        if (p.type != "xtream") return false
+        return try {
+            val o = org.json.JSONObject(Net.open(Sources.xtreamBase(p.server) + "/player_api.php?username=${Sources.enc(p.user)}&password=${Sources.enc(p.pass)}", 8_000).use { it.readBytes().toString(Charsets.UTF_8) })
+            val u = o.optJSONObject("user_info") ?: return false
+            val max = u.optString("max_connections").trim().toIntOrNull() ?: 0
+            val active = u.optString("active_cons").trim().toIntOrNull() ?: 0
+            max > 0 && active >= max
+        } catch (_: Throwable) { false }
+    }
 
     /**
      * Whether any of the playlist's addresses (main or backups) answers through the tunnel now – all asked at once,
@@ -903,25 +927,47 @@ object Vpn {
      * questions through a VPN location and still refuse every channel, which looked "online" but nothing played.)
      * True with no channels loaded yet.
      */
-    private fun channelsPlay(): Boolean {
+    private fun channelsPlay(except: String? = null): Boolean {
         val all = Repo.channels
         if (all.isEmpty()) return true
         val last = Store.lastChannel?.let { Repo.channel(it) }
-        val picks = (listOfNotNull(last) + all.filter { it.id != last?.id }.take(40).shuffled().take(1)).take(2)
-        return picks.any { streamPlays(Players.liveUrl(it)) }
+        // (Never [except] – the one that just failed – so one dead channel can't make a good location look blocked.)
+        val picks = (listOfNotNull(last) + all.filter { it.id != last?.id }.take(40).shuffled())
+            .map { Players.liveUrl(it) }.filter { it != except }.distinct().take(3)
+        if (picks.isEmpty()) return true
+        return picks.any { streamPlays(it) }
     }
 
     /**
      * A channel or film was refused (or couldn't reach the server) through this VPN location: looks for one it plays
      * through, straight away and then without end like [keepSearching], and starts it again once found.
      */
-    fun streamBlocked(url: String) {
+    fun streamBlocked(url: String, notLocation: (() -> Unit)? = null) {
         if (!wanted || status != Status.ON) return
         if (searcher?.isActive == true) return // (already looking)
-        Ui.test("vpn-stream-blocked")
-        Notice.done("⛨  That didn't play through ${connectedTo?.label ?: "this VPN location"}  ·  looking for one it plays through…", 6_000)
-        keepSearching(connectedTo, setOfNotNull(connectedTo?.id), url)
+        if (!VpnFallback.enabled || checkingStream) return
+        val at = connectedTo
+        checkingStream = true
+        scope.launch {
+          try {
+            // Is it the location, or just that channel? Only when the playlist itself doesn't work here – it doesn't
+            // answer, or none of up to three other channels start – is it the location. One dead channel mustn't send
+            // the VPN hunting for another location (it never found one that "worked", as the channel was dead everywhere).
+            if (playlistAnswers() && (planFull() || channelsPlay(except = url))) {
+                Ui.test("vpn-stream-blocked (just that one)")
+                notLocation?.invoke()
+                return@launch
+            }
+            if (!wanted || status != Status.ON || connectedTo?.id != at?.id || searcher?.isActive == true) return@launch
+            Ui.test("vpn-stream-blocked")
+            Notice.done("⛨  That didn't play through ${at?.label ?: "this VPN location"}  ·  looking for one it plays through…", 6_000)
+            keepSearching(at, setOfNotNull(at?.id), url)
+          } catch (e: Exception) { Log.w("Dingus", "vpn stream check", e) } finally { checkingStream = false }
+        }
     }
+    /** [streamBlocked] is finding out whether it's the location or just that channel (one check at a time). */
+    @Volatile var checkingStream = false
+        private set
 
     /** What the search for a working location is doing right now ("Trying UK Manchester…  ·  4 tried"), or null. */
     @Volatile var searchNote: String? = null
@@ -930,9 +976,9 @@ object Vpn {
     fun onSearch(l: () -> Unit) { searchListeners.add(l) }
     fun offSearch(l: () -> Unit) { searchListeners.remove(l) }
     /** Keeps you posted while it looks: a note on screen everywhere, and the player's message while a channel waits. */
-    private fun searchNote(t: String?) {
+    private fun searchNote(t: String?, everywhere: Boolean = true) {
         searchNote = t
-        if (t != null) Notice.working("⛨  $t") else Notice.endWorking("⛨")
+        if (t != null && everywhere) Notice.working("⛨  $t") else Notice.endWorking("⛨")
         android.os.Handler(android.os.Looper.getMainLooper()).post { searchListeners.forEach { it() } }
     }
 
@@ -941,6 +987,9 @@ object Vpn {
     private var searcher: kotlinx.coroutines.Job? = null
     /** Looking for a location your playlist answers through, in the background (see [keepSearching]). */
     val searching: Boolean get() = searcher?.isActive == true
+
+    /** How long the search rests after a round where no location worked (the playlist most likely down). */
+    private const val REST_MS = 10 * 60_000L
 
     /**
      * Connected, but your playlist doesn't answer through this location (your provider blocks it, or blocks that VPN
@@ -952,8 +1001,9 @@ object Vpn {
      */
     fun keepSearching(park: Location? = connectedTo, alreadyTried: Set<String> = emptySet(), stream: String? = null, firstNow: Boolean = false) {
         if (park == null || !wanted || searcher?.isActive == true || !VpnFallback.enabled) return // (Settings → VPN → Find a location that works)
-        // With a [stream]: it's that (a channel or film that was refused) that has to work, not just the playlist.
-        val works: () -> Boolean = if (stream != null) { { playlistAnswers() && streamPlays(stream) } } else { { playlistAnswers() && channelsPlay() } }
+        // (With a [stream]: the playlist and channels working is what counts – not that one stream, which might be dead
+        // everywhere and kept it searching without end. Reopened, it shows whether it was just that channel.)
+        val works: () -> Boolean = { playlistAnswers() && channelsPlay(except = stream) }
         searchHold = true
         searcher = scope.launch {
           try {
@@ -982,8 +1032,28 @@ object Vpn {
                 val all = try { locations() } catch (_: Exception) { emptyList() }
                 if (all.isEmpty()) continue
                 val good = Store.playlist?.let { VpnFallback.goodFor(it) }.orEmpty()
-                var batch = VpnFallback.order(all, home, good).filter { it.id !in tried }.take(5)
-                if (batch.isEmpty()) { tried.clear(); batch = VpnFallback.order(all, home, good).take(5) } // (all tried: round again)
+                val batch = VpnFallback.order(all, home, good).filter { it.id !in tried }.take(5)
+                if (batch.isEmpty()) {
+                    // Every location tried and none works: most likely the playlist itself is down, not the VPN.
+                    // Stays put (on [home]) for 10 minutes instead of switching location every minute, letting
+                    // streams try meanwhile, then checks again – and only goes round once more if it still isn't working.
+                    Ui.test("vpn-search-rest ${tried.size}")
+                    // (Said once, briefly – not a note on screen for ten minutes; the player's message keeps it.)
+                    searchNote("Not answering through any location – the playlist may be down  ·  checking again soon", everywhere = false)
+                    Notice.done("⛨  Your playlist isn't answering through any VPN location  ·  it may be down; checking again in 10 minutes", 8_000)
+                    searchHold = false
+                    Streams.reopenAll(force = true)
+                    val restUntil = System.currentTimeMillis() + REST_MS
+                    while (wanted && System.currentTimeMillis() < restUntil) {
+                        kotlinx.coroutines.delay(15_000)
+                        if (stream != null && (Streams.flowing || !Streams.any)) break // (playing now, or left it)
+                    }
+                    if (!wanted) break
+                    searchHold = true
+                    tried.clear()
+                    first = true // (straight to the check at the top: working again, or round once more)
+                    continue
+                }
                 fixing = true
                 var found: Location? = null
                 try {
@@ -993,7 +1063,9 @@ object Vpn {
                         tried.add(loc.id)
                         searchNote("Trying ${loc.label}…  ·  ${tried.size} tried so far")
                         Ui.test("vpn-search-try ${loc.label}")
-                        if (connect(loc, auto = true, reopen = stream == null) == null && (stream == null || streamPlays(stream))) { found = loc; break }
+                        // (For a refused stream: other channels have to start there too – the playlist answering isn't
+                        // enough where a location lets the sign-in through but refuses every channel.)
+                        if (connect(loc, auto = true, reopen = stream == null) == null && (stream == null || channelsPlay(except = stream))) { found = loc; break }
                     }
                     if (found == null) searchNote("Still looking  ·  ${tried.size} tried so far")
                     // (Parked back where it was. Looking for a place a refused channel plays through: it isn't

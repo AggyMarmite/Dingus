@@ -38,10 +38,16 @@ object TitleLogos {
     private fun keyFor(kind: String, item: VodItem) = "$kind:${item.id}"
 
     /** Whether the logo's been looked up (found or not). */
-    fun knowsLogo(kind: String, item: VodItem): Boolean = synchronized(known) { load(); known.containsKey(keyFor(kind, item)) }
+    fun knowsLogo(kind: String, item: VodItem): Boolean = synchronized(known) { load(); current(kind, item) && known.containsKey(keyFor(kind, item)) }
+
+    /**
+     * A title that names its country ("The Office (US)") was looked up before that counted – maybe the wrong one:
+     * it's looked up again (once).
+     */
+    private fun current(kind: String, item: VodItem) = item.country.isEmpty() || known.containsKey("c|${keyFor(kind, item)}")
 
     /** The logo if it's already known (no network). */
-    fun cached(kind: String, item: VodItem): String? = synchronized(known) { load(); known[keyFor(kind, item)]?.ifEmpty { null } }
+    fun cached(kind: String, item: VodItem): String? = synchronized(known) { load(); if (!current(kind, item)) null else known[keyFor(kind, item)]?.ifEmpty { null } }
 
     /** Finds the logo: by the provider's TMDB number if it gave one, otherwise by title and year. */
     suspend fun find(kind: String, item: VodItem, tmdbId: String?): String? = withContext(Dispatchers.IO) { findNow(kind, item, tmdbId) }
@@ -50,14 +56,14 @@ object TitleLogos {
         if (!enabled) return null
         val k = keyFor(kind, item)
         // (Looked up before backgrounds were kept too: look again, once, to get the background.)
-        synchronized(known) { load(); if (known.containsKey("bg|$k")) known[k]?.let { return it.ifEmpty { null } } }
+        synchronized(known) { load(); if (known.containsKey("bg|$k") && current(kind, item)) known[k]?.let { return it.ifEmpty { null } } }
         val type = if (kind == Vod.MOVIES) "movie" else "tv"
         var bg: String? = null
         val url = try {
             val id = tmdbId?.takeIf { it.isNotBlank() && it != "0" } ?: search(type, item)
             id?.let { val (l, b) = images(type, it); bg = b; l }
         } catch (e: Exception) { return null } // not remembered: try again another time
-        val copy = synchronized(known) { known[k] = url ?: ""; known["bg|$k"] = bg ?: ""; HashMap(known) }
+        val copy = synchronized(known) { known[k] = url ?: ""; known["bg|$k"] = bg ?: ""; if (item.country.isNotEmpty()) known["c|$k"] = ""; HashMap(known) }
         synchronized(this) { try { file.writeText(JSONObject(copy as Map<*, *>).toString()) } catch (_: Exception) {} }
         Ui.test("title-logo ${item.name} ${if (url != null) "found" else "none"}")
         return url
@@ -124,33 +130,51 @@ object TitleLogos {
         val results = get("/search/$type?query=$q$year&include_adult=false").optJSONArray("results") ?: return null
         // A TV programme: only a show or film with exactly that name (so "News" doesn't get some other show's logo).
         if (item.id.startsWith("p:")) {
+            var named: String? = null
             for (i in 0 until results.length()) {
                 val r = results.optJSONObject(i) ?: continue
                 val n = r.optString(if (type == "movie") "title" else "name")
-                if (n.equals(item.name, ignoreCase = true)) return r.optString("id").takeIf { it.isNotEmpty() }
+                if (!n.equals(item.name, ignoreCase = true)) continue
+                val id = r.optString("id").takeIf { it.isNotEmpty() } ?: continue
+                if (item.country.isEmpty() || fromCountry(r, item.country)) return id
+                if (named == null) named = id // (none from that country: the first with the name)
             }
-            return null
+            return named
+        }
+        // "The Office (US)": the US one, not whichever came first (TMDB says which countries a show's from).
+        if (item.country.isNotEmpty()) for (i in 0 until results.length()) {
+            val r = results.optJSONObject(i) ?: continue
+            if (fromCountry(r, item.country)) return r.optString("id").takeIf { it.isNotEmpty() }
         }
         return results.optJSONObject(0)?.optString("id")?.takeIf { it.isNotEmpty() }
+    }
+
+    private fun fromCountry(r: JSONObject, country: String): Boolean {
+        val from = r.optJSONArray("origin_country") ?: return false
+        return (0 until from.length()).any { from.optString(it).equals(country, ignoreCase = true) }
     }
 
     /** A TV programme as something to look a logo up for: films by film, everything else as a TV show. */
     // (Built once: this runs for every programme the guide's highlight passes over.)
     private val prefixRx = Regex("""^(new|live|premiere|repeat)\s*[:\-–]\s*""", RegexOption.IGNORE_CASE)
     private val suffixRx = Regex("""\s*\((?:s\d+|series|season|ep|episode|\d{4}|new|repeat)[^)]*\)\s*$""", RegexOption.IGNORE_CASE)
+    private val countryRx = Regex("""\s*[\[(]\s*(?:US|USA|UK|GB|AU|AUS|CA|CAN|NZ|IE|IRL)\s*[\])]\s*$""", RegexOption.IGNORE_CASE)
 
     fun forProgramme(p: Programme): Pair<String, VodItem>? {
         var t = p.title.trim()
         t = t.replace(prefixRx, "").replace(suffixRx, "")
+        // "The Office (US)": that country's version, looked up by its name alone.
+        val country = Vod.countryOf(t)
+        if (country.isNotEmpty()) t = t.replace(countryRx, "").replace(suffixRx, "")
         t = t.trimEnd('.', '…', ' ')
         if (t.length < 2) return null
         val kind = if (p.genre == Genres.FILM) Vod.MOVIES else Vod.SERIES
-        return kind to VodItem("p:" + t.lowercase(), t, null, "", 0f, 0, "", 0L)
+        return kind to VodItem("p:" + t.lowercase() + (if (country.isNotEmpty()) "|$country" else ""), t, null, "", 0f, 0, "", 0L, country = country)
     }
 
     /** The background picture found with the logo (a programme's or film's still, without text where there's one). */
-    fun knowsBackdrop(kind: String, item: VodItem): Boolean = synchronized(known) { load(); known.containsKey("bg|${keyFor(kind, item)}") }
-    fun cachedBackdrop(kind: String, item: VodItem): String? = synchronized(known) { load(); known["bg|${keyFor(kind, item)}"]?.ifEmpty { null } }
+    fun knowsBackdrop(kind: String, item: VodItem): Boolean = synchronized(known) { load(); current(kind, item) && known.containsKey("bg|${keyFor(kind, item)}") }
+    fun cachedBackdrop(kind: String, item: VodItem): String? = synchronized(known) { load(); if (!current(kind, item)) null else known["bg|${keyFor(kind, item)}"]?.ifEmpty { null } }
 
     /** The logo and a background picture, from one look-up. */
     private fun images(type: String, id: String): Pair<String?, String?> {

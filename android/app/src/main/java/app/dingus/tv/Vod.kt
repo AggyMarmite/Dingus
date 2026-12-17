@@ -29,6 +29,8 @@ class VodItem(
     val tmdb: String = "",
     /** Every category it's in (providers can file a film under several – "category_ids"), the main one first. */
     val categories: List<String> = listOf(categoryId),
+    /** The country it's the version of, when its name said ("The Office (US)" → "US"), so TMDB finds that one. */
+    val country: String = "",
 ) {
     val key: String get() = id
 }
@@ -133,6 +135,21 @@ object Vod {
         lib
     }
 
+    /** Library kinds being downloaded from scratch (Full refresh): nothing from the copy before is carried over. */
+    private val fromScratch = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+
+    /**
+     * Full refresh: [kind]'s library downloaded again with nothing carried over from before. What's there now stays
+     * until the new one has arrived (a failed download leaves it as it was).
+     */
+    suspend fun libraryFromScratch(kind: String): Library = withContext(Dispatchers.IO) {
+        fromScratch.add(kind)
+        val lib = try { load(kind, fresh = true) } finally { fromScratch.remove(kind) }
+        // Sorting and grouping a big library happens here, off screen, not when a row is first drawn.
+        warm(kind, lib)
+        lib
+    }
+
     private suspend fun load(kind: String, fresh: Boolean): Library {
         // Already in memory: straight back, without waiting behind an update that's downloading (it holds the lock).
         if (!fresh) {
@@ -142,7 +159,7 @@ object Vod {
         }
         return locks.getValue(kind).withLock {
             // Another screen asked for a fresh copy a moment ago: that one will do (no second download).
-            if (fresh) libs[kind]?.takeIf { System.currentTimeMillis() - it.loadedAt < 120_000L }?.let { return@withLock it }
+            if (fresh && kind !in fromScratch) libs[kind]?.takeIf { System.currentTimeMillis() - it.loadedAt < 120_000L }?.let { return@withLock it }
             if (!fresh) {
                 libs[kind]?.let { return@withLock it }
                 try { read(kind)?.let { libs = HashMap(libs).apply { put(kind, it) }; return@withLock it } }
@@ -156,7 +173,13 @@ object Vod {
         }
     }
 
-    /** Full refresh: everything saved or remembered about this playlist's films and shows goes, nothing is carried over. */
+    /** Full refresh, once the new libraries are in: the details kept about films and shows are fetched again. */
+    fun forgetDetails() {
+        fetchInfo.clear(); detailsCache.evictAll(); synchronized(detailsAt) { detailsAt.clear() }
+        File(dir, "details").deleteRecursively()
+    }
+
+    /** Everything saved or remembered about this playlist's films and shows goes, nothing is carried over. */
     fun clear() {
         libs = HashMap()
         wholeLists.clear(); fetchInfo.clear(); detailsCache.evictAll(); synchronized(detailsAt) { detailsAt.clear() }
@@ -362,7 +385,7 @@ object Vod {
         // Without it: the categories' own lists now.
         val whole = full?.filter { m -> m.categories.any { !Store.isHidden("$kind:$it") } }?.map { m ->
             val c = m.categories.filter { !Store.isHidden("$kind:$it") }
-            if (c == m.categories) m else VodItem(m.id, m.name, m.poster, c.first(), m.rating, m.year, m.ext, m.added, m.tmdb, c)
+            if (c == m.categories) m else VodItem(m.id, m.name, m.poster, c.first(), m.rating, m.year, m.ext, m.added, m.tmdb, c, m.country)
         }
         if (whole != null) wholeLists[kind] = whole
         // What the categories' own lists brought in last time is kept meanwhile (it was lost on every update until
@@ -426,7 +449,7 @@ object Vod {
         val out = ArrayList<VodItem>(ids.size)
         for ((id, m) in ids) {
             val c = inCats[id]?.filter { !Store.isHidden("$kind:$it") }?.ifEmpty { null } ?: continue
-            out.add(if (c == m.categories) m else VodItem(m.id, m.name, m.poster, c.first(), m.rating, m.year, m.ext, m.added, m.tmdb, c))
+            out.add(if (c == m.categories) m else VodItem(m.id, m.name, m.poster, c.first(), m.rating, m.year, m.ext, m.added, m.tmdb, c, m.country))
         }
         return out
     }
@@ -439,6 +462,7 @@ object Vod {
 
     /** [whole] with what the library had before from the categories' own lists: their films, and the extra categories. */
     private fun withEarlier(kind: String, whole: List<VodItem>): List<VodItem> {
+        if (kind in fromScratch) return whole
         val prev = libs[kind] ?: try { read(kind) } catch (e: Exception) { null } ?: return whole
         val before = prev.items.associateBy { it.id }
         val seen = HashSet<String>(whole.size * 2)
@@ -447,7 +471,7 @@ object Vod {
             seen.add(m.id)
             val old = before[m.id]
             val c = if (old == null) m.categories else (m.categories + old.categories).distinct().filter { !Store.isHidden("$kind:$it") }
-            out.add(if (c == m.categories) m else VodItem(m.id, m.name, m.poster, c.first(), m.rating, m.year, m.ext, m.added, m.tmdb, c))
+            out.add(if (c == m.categories) m else VodItem(m.id, m.name, m.poster, c.first(), m.rating, m.year, m.ext, m.added, m.tmdb, c, m.country))
         }
         for (m in prev.items) if (m.id !in seen && m.categories.any { !Store.isHidden("$kind:$it") }) out.add(m)
         return out
@@ -462,7 +486,7 @@ object Vod {
             val old = byId[m.id]
             if (old == null) { byId[m.id] = m; changed = true }
             else if (cid !in old.categories && !Store.isHidden("$kind:$cid")) {
-                byId[m.id] = VodItem(old.id, old.name, old.poster, old.categoryId, old.rating, old.year, old.ext, old.added, old.tmdb, old.categories + cid); changed = true
+                byId[m.id] = VodItem(old.id, old.name, old.poster, old.categoryId, old.rating, old.year, old.ext, old.added, old.tmdb, old.categories + cid, old.country); changed = true
             }
         }
         if (!changed || libs[kind] !== lib) return
@@ -524,7 +548,7 @@ object Vod {
             // Its categories, the main one first (and the one asked for, when it's a category's own list).
             val all = (listOfNotNull(forced) + listOf(cat) + more).filter { it.isNotEmpty() }.distinct().ifEmpty { listOf(cat) }
             if (year == 0) year = yearOf(name)
-            out.add(VodItem(id, clean(name).ifEmpty { "Untitled" }, poster.ifBlank { null }, all.first(), rating, year, ext, added, tmdb, all))
+            out.add(VodItem(id, clean(name).ifEmpty { "Untitled" }, poster.ifBlank { null }, all.first(), rating, year, ext, added, tmdb, all, countryOf(name)))
         }
         // (A bad entry, or the connection dropping part-way, keeps everything read up to there – it lost the lot.)
         try {
@@ -564,6 +588,12 @@ object Vod {
     // (Also a country or language tag in brackets – "(US)", "(FRE)", "[MULTI-SUB]" – which kept a title from being found
     // on TMDB, so it had no logo: "12 12 12 (2026) (US)".)
     private val suffixRx = Regex("""\s*[\[(]?(?:4k|uhd|2160p|1080p|720p|fhd|hd|multi|sub|dub|multi[- ]?sub|vostfr|subbed|dubbed)[\])]?\s*$|\s*\(\d{4}\)\s*$|(?-i:\s*[\[(][A-Z]{2,3}[\])]\s*$)|(?-i:\s*[\[(](?:[A-Z]{2,3}[ /,+-]+)+[A-Z]{2,3}[\])]\s*$)""", RegexOption.IGNORE_CASE)
+
+    private val countryTagRx = Regex("""[\[(]\s*(US|USA|UK|GB|AU|AUS|CA|CAN|NZ|IE|IRL)\s*[\])]""", RegexOption.IGNORE_CASE)
+    /** The country a title says it's the version of ("(US)" → "US", "(UK)" → "GB"), or "" (TMDB's country codes). */
+    fun countryOf(name: String): String = when (val c = countryTagRx.find(name)?.groupValues?.get(1)?.uppercase() ?: return "") {
+        "USA" -> "US"; "UK" -> "GB"; "AUS" -> "AU"; "CAN" -> "CA"; "IRL" -> "IE"; else -> c
+    }
 
     /** "EN - The Long Journey (2021) 4K" → "The Long Journey". Same idea as the desktop app. */
     fun clean(name: String): String {
@@ -732,7 +762,7 @@ object Vod {
         for (m in lib.items) {
             known.add(m.id)
             items.add(if (m.id in missing && categoryId !in m.categories)
-                VodItem(m.id, m.name, m.poster, m.categoryId, m.rating, m.year, m.ext, m.added, m.tmdb, m.categories + categoryId) else m)
+                VodItem(m.id, m.name, m.poster, m.categoryId, m.rating, m.year, m.ext, m.added, m.tmdb, m.categories + categoryId, m.country) else m)
         }
         for (id in missing) if (id !in known) got[id]?.let { items.add(it) }
         val fresh = Library(lib.categories, items, lib.loadedAt)
@@ -748,7 +778,7 @@ object Vod {
     private fun write(kind: String, lib: Library) {
         val tmp = File(dir, "vod_$kind.bin.tmp")
         DataOutputStream(BufferedOutputStream(FileOutputStream(tmp), 1 shl 16)).use { o ->
-            o.writeInt(4); o.writeLong(lib.loadedAt)
+            o.writeInt(5); o.writeLong(lib.loadedAt)
             o.writeInt(lib.categories.size)
             for (c in lib.categories) { o.writeUTF(c.id); o.writeUTF(c.name) }
             o.writeInt(lib.items.size)
@@ -756,6 +786,7 @@ object Vod {
                 o.writeUTF(m.id); o.writeUTF(m.name.take(300)); o.writeUTF(m.poster ?: ""); o.writeUTF(m.categoryId)
                 o.writeFloat(m.rating); o.writeShort(m.year); o.writeUTF(m.ext); o.writeLong(m.added); o.writeUTF(m.tmdb)
                 o.writeUTF(if (m.categories.size > 1) m.categories.joinToString(",") else "")
+                o.writeUTF(m.country)
             }
         }
         tmp.renameTo(File(dir, "vod_$kind.bin"))
@@ -766,10 +797,10 @@ object Vod {
         if (!f.exists()) return null
         DataInputStream(BufferedInputStream(FileInputStream(f), 1 shl 16)).use { i ->
             val v = i.readInt()
-            if (v !in 1..4) return null
-            // (An older copy doesn't know films filed under several categories: counted as out of date, so it's
-            // fetched again straight away.)
-            val at = i.readLong().let { if (v < 4) 0L else it }
+            if (v !in 1..5) return null
+            // (An older copy doesn't know films filed under several categories, or which country's version a title
+            // is: counted as out of date, so it's fetched again straight away.)
+            val at = i.readLong().let { if (v < 5) 0L else it }
             val cats = List(i.readInt()) { Category(i.readUTF(), i.readUTF()) }
             val items = List(i.readInt()) {
                 // (Names are saved already tidied: no tidying again here, which made a big library slow to open.)
@@ -777,7 +808,8 @@ object Vod {
                 val rating = i.readFloat(); val year = i.readShort().toInt(); val ext = i.readUTF(); val added = i.readLong()
                 val tmdb = if (v >= 2) i.readUTF() else ""
                 val inCats = if (v >= 3) i.readUTF().takeIf { it.isNotEmpty() }?.split(',') ?: listOf(cat) else listOf(cat)
-                VodItem(id, name, poster, cat, rating, year, ext, added, tmdb, inCats)
+                val country = if (v >= 5) i.readUTF() else ""
+                VodItem(id, name, poster, cat, rating, year, ext, added, tmdb, inCats, country)
             }
             return Library(cats, items, at)
         }

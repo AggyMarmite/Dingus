@@ -169,7 +169,8 @@ object Repo {
         } catch (e: Exception) { synchronized(backupsLock) { backups = emptyMap(); backupsRead = true; backupsFor = Store.activeId } }
     }
 
-    fun categoryName(id: String) = categories.firstOrNull { it.id == id }?.name ?: ""
+    /** A Live TV category's name, by the playlist's own id (merged into another one or not); "" if there's none. */
+    fun categoryName(id: String) = (rawCategories.firstOrNull { it.id == id } ?: categories.firstOrNull { it.id == id })?.name ?: ""
 
     /** How many sources "Choose source…" would list for a channel (its versions and copies elsewhere). */
     fun sourceCount(c: Channel): Int = (versions(c) + sources(c)).distinctBy { it.id }.size
@@ -218,10 +219,50 @@ object Repo {
      */
     fun hiddenCategoryIds(cats: List<Category>): Set<String> {
         if (cats.isEmpty()) return emptySet()
-        if (!Store.mergeCategories) return cats.mapNotNullTo(HashSet()) { c -> c.id.takeIf { Store.isHidden("live:$it") } }
-        val out = HashSet<String>()
-        cats.groupBy { categoryKey(it.name).ifEmpty { "\u0000" + it.id } }.values.forEach { g -> if (Store.isHidden("live:${g[0].id}")) g.forEach { out.add(it.id) } }
-        return out
+        if (Store.mergeCategories) hideWholeMergedOnes(cats)
+        // (Hiding a merged category hides each of its categories – see [mergedMembers] – and a hidden category is
+        // never merged with one that isn't: so a category is hidden exactly when it's hidden itself.)
+        return cats.mapNotNullTo(HashSet()) { c -> c.id.takeIf { Store.isHidden("live:$it") } }
+    }
+
+    /**
+     * Once per playlist: a merged category hidden before hiding covered each of its categories was saved as just the
+     * first one's – the others are hidden too now, so it stays hidden (grouped the way it was then).
+     */
+    private fun hideWholeMergedOnes(cats: List<Category>) {
+        val flag = "hiddenMerged1_${Store.activeId}"
+        if (Store.prefsString(flag, "") == "1") return
+        val add = HashSet<String>()
+        cats.groupBy { legacyCategoryKey(it.name).ifEmpty { "\u0000" + it.id } }.values.forEach { g ->
+            if (g.size > 1 && Store.isHidden("live:${g[0].id}")) g.forEach { if (!Store.isHidden("live:${it.id}")) add.add("live:${it.id}") }
+        }
+        if (add.isNotEmpty()) Store.hidden = Store.hidden + add
+        Store.putString(flag, "1")
+    }
+    private val legacyQualityRx = Regex("""\b(?:hevc|h\.?265|x265|fhd|uhd|4k|hd|sd|50\s*fps|60\s*fps|raw|backup|b/u|vip|plus|\+)\b""", RegexOption.IGNORE_CASE)
+    private fun legacyCategoryKey(name: String) = legacyQualityRx.replace(name, " ").lowercase().replace(Regex("""[\s\-–:|/]+"""), " ").trim()
+
+    /**
+     * The playlist's own categories that show as [id]'s merged category (just [id] when merging's off or it has no
+     * partners): hiding or showing it again does all of them.
+     */
+    fun mergedMembers(id: String): List<String> {
+        if (!Store.mergeCategories) return listOf(id)
+        val cats = rawCategories
+        val me = cats.firstOrNull { it.id == id } ?: return listOf(id)
+        val k = mergeKey(me)
+        return cats.filter { mergeKey(it) == k }.map { it.id }.ifEmpty { listOf(id) }
+    }
+
+    /**
+     * Which categories become one: the same name apart from quality tags – but a name that's (almost) nothing but
+     * tags stays on its own ("UK HD" and "UK SD" aren't the same category), and a hidden category never joins one
+     * that isn't (so hiding one category doesn't hide another, or show one you'd hidden).
+     */
+    private fun mergeKey(c: Category): String {
+        val k = categoryKey(c.name)
+        val own = if (k.count { it != ' ' } < 4) "\u0000" + c.id else k
+        return if (Store.isHidden("live:${c.id}")) "$own\u0000hidden" else own
     }
 
     /** A category was hidden: All channels (and the other lists) drop it straight away. */
@@ -285,7 +326,8 @@ object Repo {
     /** "##### UK #####", "===== SPORT =====" or a name with no letters or numbers at all: a divider, not a channel. */
     fun isDivider(name: String) = dividerRx.containsMatchIn(name) || name.none { it.isLetterOrDigit() }
 
-    private val catQualityRx = Regex("""\b(?:hevc|h\.?265|x265|fhd|uhd|4k|hd|sd|50\s*fps|60\s*fps|raw|backup|b/u|vip|plus|\+)\b""", RegexOption.IGNORE_CASE)
+    // (Not "VIP", "Plus" or "+": "Sky Sports+" or "VIP Sports" is a different category, not another quality of it.)
+    private val catQualityRx = Regex("""\b(?:hevc|h\.?265|x265|fhd|uhd|4k|hd|sd|50\s*fps|60\s*fps|raw|backup|b/u)\b""", RegexOption.IGNORE_CASE)
     /** "UK| GENERAL HEVC" → "uk|general": categories that differ only by quality are the same category. */
     fun categoryKey(name: String) = catQualityRx.replace(name, " ").lowercase().replace(Regex("""[\s\-–:|/]+"""), " ").trim()
 
@@ -296,7 +338,7 @@ object Repo {
      */
     private fun mergeCategories(cats: List<Category>, grouped: Map<String, List<Channel>>): Pair<List<Category>, Map<String, List<Channel>>> {
         val groups = LinkedHashMap<String, MutableList<Category>>()
-        for (c in cats) groups.getOrPut(categoryKey(c.name).ifEmpty { "\u0000" + c.id }) { ArrayList(1) }.add(c)
+        for (c in cats) groups.getOrPut(mergeKey(c)) { ArrayList(1) }.add(c)
         if (groups.size == cats.size) return cats to grouped
         val out = HashMap<String, List<Channel>>(grouped)
         val keptCats = ArrayList<Category>()
@@ -348,6 +390,12 @@ object Repo {
         for (c in channels) c.guideLogo = m[c.id]
         for (c in raw) c.guideLogo = m[c.id]
     }
+
+    /**
+     * Full refresh: the next channel and guide update download again, even straight after one. Nothing is cleared –
+     * what's there now stays until the new copy has arrived, so a failed download doesn't leave you with nothing.
+     */
+    fun forgetDone() { channelsDone = 0L to ""; guideDone = 0L to "" }
 
     /** Settings → TV guide → Clear TV guide: the saved listings go (they come back with the next update). */
     fun clearGuide() {
