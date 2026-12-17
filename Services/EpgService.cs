@@ -171,97 +171,6 @@ public static class EpgService
         File.Move(tmp, dest, true);
     }
 
-    // ---- Guide-ID corrections ----
-    // A guide can publish overrides.json next to itself: playlist channels whose guide id should be
-    // replaced, e.g. a channel the playlist gives the same id as another one. Each entry: name (the
-    // playlist channel name), from (its playlist id, may be empty) and to (the id in the guide).
-
-    /// <summary>Where a guide's corrections would be: overrides.json in the same folder (web guides ending .xml/.gz only).</summary>
-    public static string CorrectionsUrl(string guideUrl)
-    {
-        if (string.IsNullOrWhiteSpace(guideUrl) || !Uri.TryCreate(guideUrl.Trim(), UriKind.Absolute, out var u)) return null;
-        if (u.Scheme != Uri.UriSchemeHttp && u.Scheme != Uri.UriSchemeHttps) return null;
-        var path = u.AbsolutePath;
-        var last = path[(path.LastIndexOf('/') + 1)..].ToLowerInvariant();
-        if (!(last.EndsWith(".xml") || last.EndsWith(".xml.gz") || last.EndsWith(".gz"))) return null;
-        return u.GetLeftPart(UriPartial.Authority) + path[..(path.LastIndexOf('/') + 1)] + "overrides.json";
-    }
-
-    /// <summary>Fetches the corrections for each guide (if it has any) and keeps them beside the guide file. Never fails the guide.</summary>
-    public static async Task DownloadCorrectionsAsync(IReadOnlyList<string> urls, string guideFile, CancellationToken ct)
-    {
-        var all = new List<GuideFix>();
-        foreach (var url in urls)
-        {
-            var c = CorrectionsUrl(url);
-            if (c == null) continue;
-            try
-            {
-                using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                cts.CancelAfter(TimeSpan.FromSeconds(15));
-                using var resp = await Http.Client.GetAsync(c, cts.Token);
-                if (!resp.IsSuccessStatusCode) continue;
-                all.AddRange(ParseCorrections(await resp.Content.ReadAsStringAsync(cts.Token)));
-            }
-            catch (Exception ex) when (!ct.IsCancellationRequested) { Log.Error(ex); }
-        }
-        var path = guideFile + ".fixes";
-        try
-        {
-            if (all.Count == 0) File.Delete(path);
-            else File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(all));
-        }
-        catch (Exception ex) { Log.Error(ex); }
-    }
-
-    public sealed class GuideFix { public string Name { get; set; } = ""; public string From { get; set; } = ""; public string To { get; set; } = ""; }
-
-    internal static List<GuideFix> ParseCorrections(string json)
-    {
-        var list = new List<GuideFix>();
-        try
-        {
-            using var doc = System.Text.Json.JsonDocument.Parse(json);
-            if (!doc.RootElement.TryGetProperty("channels", out var arr) || arr.ValueKind != System.Text.Json.JsonValueKind.Array) return list;
-            foreach (var e in arr.EnumerateArray())
-            {
-                string S(string k) => e.TryGetProperty(k, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() : "";
-                var f = new GuideFix { Name = S("name"), From = S("from"), To = S("to") };
-                if (f.Name.Length > 0 && f.To.Length > 0) list.Add(f);
-            }
-        }
-        catch (Exception ex) { Log.Error(ex); }
-        return list;
-    }
-
-    /// <summary>Adds the saved corrections to the guide matches, for channels you haven't matched yourself (yours always win).</summary>
-    public static void AddCorrections(string guideFile, IReadOnlyList<Channel> channels, Dictionary<string, string> overrides)
-    {
-        List<GuideFix> fixes;
-        try
-        {
-            var path = guideFile + ".fixes";
-            if (!File.Exists(path)) return;
-            fixes = System.Text.Json.JsonSerializer.Deserialize<List<GuideFix>>(File.ReadAllText(path)) ?? new();
-        }
-        catch (Exception ex) { Log.Error(ex); return; }
-        ApplyCorrections(fixes, channels, overrides);
-    }
-
-    internal static void ApplyCorrections(IReadOnlyList<GuideFix> fixes, IReadOnlyList<Channel> channels, Dictionary<string, string> overrides)
-    {
-        if (fixes.Count == 0) return;
-        var byName = new Dictionary<string, GuideFix>(StringComparer.Ordinal);
-        foreach (var f in fixes) byName.TryAdd(f.Name, f);
-        foreach (var ch in channels)
-        {
-            if (overrides.ContainsKey(ch.Id) || !byName.TryGetValue(ch.Name ?? "", out var f)) continue;
-            // only when the playlist still gives it the id the correction was made for
-            if (f.From.Length > 0 && !string.Equals(f.From, ch.EpgId ?? "", StringComparison.OrdinalIgnoreCase)) continue;
-            overrides[ch.Id] = f.To;
-        }
-    }
-
     /// <summary>Guide addresses from a box that may hold several (one per line, or separated by commas/spaces).</summary>
     public static List<string> SplitUrls(string s)
     {
@@ -282,22 +191,30 @@ public static class EpgService
     /// </summary>
     public static Task DownloadAllAsync(IReadOnlyList<string> urls, string dest, CancellationToken ct)
     {
-        if (urls.Count == 1) return DownloadAsync(urls[0], dest, ct);
+        if (urls.Count == 1) return OneAsync();
+        async Task OneAsync()
+        {
+            await DownloadAsync(urls[0], dest, ct);
+            WriteSources(dest, urls, null, null);
+        }
         return Task.Run(() => DataService.TimeAsync("guide: downloading", async () =>
         {
             var parts = new List<string>();
+            var partOf = new List<int>(); // which source each downloaded part is
             Exception first = null;
             try
             {
                 for (int i = 0; i < urls.Count; i++)
                 {
                     var part = dest + ".src" + i;
-                    try { await DownloadCoreAsync(urls[i], part, ct); parts.Add(part); }
+                    try { await DownloadCoreAsync(urls[i], part, ct); parts.Add(part); partOf.Add(i); }
                     catch (Exception ex) when (!ct.IsCancellationRequested) { Log.Error(ex); first ??= ex; }
                 }
                 if (parts.Count == 0) throw first ?? new InvalidOperationException("no guide could be downloaded");
+                Dictionary<string, int> owner = null;
                 if (parts.Count == 1) File.Move(parts[0], dest, true);
-                else Merge(parts, dest);
+                else owner = Merge(parts, dest);
+                WriteSources(dest, urls, partOf, owner);
             }
             finally { foreach (var p in parts) try { File.Delete(p); } catch { } }
             return 0;
@@ -319,7 +236,7 @@ public static class EpgService
     };
 
     /// <summary>Combines several XMLTV guides into one: all channels first (the matching needs them up front), then programmes.</summary>
-    internal static void Merge(IReadOnlyList<string> parts, string dest)
+    internal static Dictionary<string, int> Merge(IReadOnlyList<string> parts, string dest)
     {
         var tmp = dest + ".part";
         var owner = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase); // guide channel id → which guide has it
@@ -367,6 +284,56 @@ public static class EpgService
             w.WriteEndDocument();
         }
         File.Move(tmp, dest, true);
+        return owner;
+    }
+
+    /// <summary>
+    /// Notes beside the guide file which source each guide channel came from, so Settings can show how many channels
+    /// each source gives listings to ("dest.sources": one line per source – its address, or "!" first if it didn't
+    /// download; "dest.owners": guide channel id and source number, when there was more than one).
+    /// </summary>
+    static void WriteSources(string dest, IReadOnlyList<string> urls, List<int> partOf, Dictionary<string, int> owner)
+    {
+        try
+        {
+            File.WriteAllLines(dest + ".sources", urls.Select((u, i) => (partOf == null || partOf.Contains(i) ? "" : "!") + u));
+            if (owner == null) { File.Delete(dest + ".owners"); return; }
+            using var w = new StreamWriter(dest + ".owners");
+            foreach (var kv in owner) w.WriteLine($"{kv.Key}\t{partOf[kv.Value]}");
+        }
+        catch (Exception ex) { Log.Error(ex); }
+    }
+
+    /// <summary>
+    /// For each guide source address: how many playlist channels take their listings from it (-1 = it didn't
+    /// download last time). Empty if the guide hasn't been downloaded since this was added.
+    /// </summary>
+    public static Dictionary<string, int> CountsBySource(string dest, EpgData data)
+    {
+        var res = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            if (!File.Exists(dest + ".sources")) return res;
+            var urls = File.ReadAllLines(dest + ".sources").Where(l => l.Length > 0).ToList();
+            for (int i = 0; i < urls.Count; i++) res[urls[i].TrimStart('!')] = urls[i].StartsWith('!') ? -1 : 0;
+            var owners = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            if (File.Exists(dest + ".owners"))
+                foreach (var l in File.ReadLines(dest + ".owners"))
+                {
+                    int t = l.LastIndexOf('\t');
+                    if (t > 0 && int.TryParse(l[(t + 1)..], out var n)) owners[l[..t]] = n;
+                }
+            int only = urls.FindIndex(u => !u.StartsWith('!'));
+            foreach (var guideId in data.MatchedTo.Values)
+            {
+                int idx = owners.Count > 0 ? (guideId != null && owners.TryGetValue(guideId, out var o) ? o : -1) : only;
+                if (idx < 0 || idx >= urls.Count) continue;
+                var u = urls[idx].TrimStart('!');
+                res[u] = Math.Max(0, res[u]) + 1;
+            }
+        }
+        catch (Exception ex) { Log.Error(ex); }
+        return res;
     }
 
     // ---------------------------------------------------------------- the saved, matched guide

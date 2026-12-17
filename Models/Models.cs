@@ -17,8 +17,13 @@ public class PlaylistConfig
     /// <summary>Password encrypted with Windows DPAPI (current user only).</summary>
     public string ProtectedPassword { get; set; } = "";
     public string M3uUrl { get; set; } = "";
-    /// <summary>Optional EPG override. Empty = use the provider's guide.</summary>
+    /// <summary>
+    /// The TV guide sources, one per line, best first (Settings → TV guide → Guide sources). "@provider" marks where the
+    /// provider's own guide comes (last if it isn't there). Older versions kept them comma-separated.
+    /// </summary>
     public string EpgUrl { get; set; } = "";
+    /// <summary>Whether the provider's own guide is used (its switch in Guide sources).</summary>
+    public bool UseProviderGuide { get; set; } = true;
     /// <summary>Backup server addresses (an Xtream server, or an M3U link), tried in order if the main one is down.</summary>
     public List<string> BackupServers { get; set; } = new();
     /// <summary>Which address is in use (0 = the main one); remembered between runs.</summary>
@@ -65,6 +70,8 @@ public class PlaylistConfig
 public class AppSettings
 {
     public List<PlaylistConfig> Playlists { get; set; } = new();
+    /// <summary>Leave out divider "channels" such as "##### UK #####" (Settings → Remove divider channels).</summary>
+    public bool RemoveDividers { get; set; } = true;
     /// <summary>Dingus's VPN: on, the location in use, and its settings (Settings → VPN).</summary>
     public bool VpnOn { get; set; }
     public string VpnLocation { get; set; }

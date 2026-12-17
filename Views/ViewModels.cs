@@ -398,6 +398,30 @@ public class CheckItem
     public bool IsFail => State == Dingus.Services.Checks.State.Fail;
 }
 
+/// <summary>A row in Settings → TV guide → Guide sources.</summary>
+public class GuideSourceItem : Observable
+{
+    public int Index { get; init; }
+    public string Number { get; init; }
+    public string Name { get; init; }
+    public string Detail { get; init; }
+    public string Url { get; init; }
+    public bool IsProvider { get; init; }
+    public bool IsAddress => !IsProvider;
+    public string CountText { get; init; }
+    public bool HasCount => !string.IsNullOrEmpty(CountText);
+    public bool Failed { get; init; }
+    public bool Enabled { get; init; }
+    public bool CanUp { get; init; }
+    public bool CanDown { get; init; }
+
+    bool _editing;
+    /// <summary>The row is an address box (✎).</summary>
+    public bool Editing { get => _editing; set { if (Set(ref _editing, value)) Raise(nameof(NotEditing)); } }
+    public bool NotEditing => !_editing;
+    public string EditText { get; set; }
+}
+
 /// <summary>One version of a merged live channel in the player's Choose source list.</summary>
 public class SourceItem
 {

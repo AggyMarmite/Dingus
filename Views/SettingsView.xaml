@@ -162,13 +162,69 @@
             <TextBlock Style="{StaticResource SectionHeader}" Text="TV GUIDE"/>
             <Border Style="{StaticResource Card}">
                 <StackPanel>
-                    <TextBlock Text="Guide (EPG) address" FontWeight="SemiBold"/>
-                    <TextBlock Text="Leave empty to use your provider's guide. You can add more than one, separated by commas – the first guide wins and your provider's guide fills in any channels the others miss. Channels are matched automatically by id and name."
-                               Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,3,0,10" TextWrapping="Wrap"/>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource BaseButton}" Content="Save" Margin="8,0,0,0" Click="SaveEpgUrl_Click"/>
-                        <TextBox x:Name="EpgUrlBox" Tag="https://example.com/epg.xml.gz"/>
+                    <TextBlock Text="Guide sources" FontWeight="SemiBold"/>
+                    <TextBlock Text="The first source that has a channel's listings is used for it, and the ones below fill in any channels it misses. Drag to change the order, or use the arrows."
+                               Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,3,0,12" TextWrapping="Wrap"/>
+                    <ItemsControl x:Name="GuideSourcesList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border x:Name="Row" Background="{StaticResource Surface2Brush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                                        CornerRadius="8" Padding="8,7" Margin="0,0,0,6" AllowDrop="True" Drop="GuideRow_Drop" DragOver="GuideRow_DragOver"
+                                        DragLeave="GuideRow_DragLeave" Tag="{Binding}">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Left" Text="&#xE76F;" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="#5B6478"
+                                                   VerticalAlignment="Center" Margin="2,0,8,0" Cursor="SizeAll" ToolTip="Drag to change the order"
+                                                   PreviewMouseLeftButtonDown="GuideGrip_MouseDown" MouseMove="GuideGrip_MouseMove" Background="Transparent"/>
+                                        <Border DockPanel.Dock="Left" Width="22" Height="22" CornerRadius="6" Background="{StaticResource Surface3Brush}" Margin="0,0,10,0"
+                                                VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Number}" FontSize="11.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <!-- Buttons (or the provider's switch) -->
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                                                    Visibility="{Binding NotEditing, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="{Binding CountText}" FontSize="11.5" Foreground="#4ADE80" VerticalAlignment="Center" Margin="8,0,10,0" x:Name="Count"/>
+                                            <Button Style="{StaticResource IconButton}" Content="&#xE70E;" Width="28" Height="28" FontSize="11" Click="GuideUp_Click"
+                                                    IsEnabled="{Binding CanUp}" ToolTip="Higher priority"/>
+                                            <Button Style="{StaticResource IconButton}" Content="&#xE70D;" Width="28" Height="28" FontSize="11" Click="GuideDown_Click"
+                                                    IsEnabled="{Binding CanDown}" ToolTip="Lower priority"/>
+                                            <Button Style="{StaticResource IconButton}" Content="&#xE70F;" Width="28" Height="28" FontSize="11" Click="GuideEdit_Click"
+                                                    Visibility="{Binding IsAddress, Converter={StaticResource BoolToVis}}" ToolTip="Edit"/>
+                                            <Button Style="{StaticResource IconButton}" Content="&#xE711;" Width="28" Height="28" FontSize="10" Click="GuideRemove_Click"
+                                                    Visibility="{Binding IsAddress, Converter={StaticResource BoolToVis}}" ToolTip="Remove"/>
+                                            <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Enabled, Mode=OneWay}" Click="GuideProvider_Click" Margin="6,0,2,0"
+                                                      Visibility="{Binding IsProvider, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center"
+                                                      ToolTip="Use your provider's guide"/>
+                                        </StackPanel>
+                                        <!-- Editing an address -->
+                                        <DockPanel Visibility="{Binding Editing, Converter={StaticResource BoolToVis}}">
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Cancel" Click="GuideEditCancel_Click" Margin="6,0,0,0"/>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource BaseButton}" Content="Save" Click="GuideEditSave_Click" Margin="6,0,0,0"/>
+                                            <TextBox Text="{Binding EditText, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" KeyDown="GuideEditBox_KeyDown"/>
+                                        </DockPanel>
+                                        <StackPanel VerticalAlignment="Center" Visibility="{Binding NotEditing, Converter={StaticResource BoolToVis}}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                <Border CornerRadius="4" Padding="6,1" Margin="8,0,0,0" Background="{StaticResource AccentSoftBrush}" VerticalAlignment="Center"
+                                                        Visibility="{Binding IsProvider, Converter={StaticResource BoolToVis}}">
+                                                    <TextBlock Text="PROVIDER" FontSize="9.5" FontWeight="Bold" Foreground="#9CC0FF"/>
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Failed}" Value="True"><Setter TargetName="Count" Property="Foreground" Value="#F87171"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding Enabled}" Value="False"><Setter TargetName="Row" Property="Opacity" Value="0.6"/></DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <DockPanel Margin="0,6,0,0">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Add" Margin="8,0,0,0" Click="GuideAdd_Click"/>
+                        <TextBox x:Name="GuideAddBox" Tag="Add a guide address – https://…/guide.xml or .xml.gz" KeyDown="GuideAddBox_KeyDown"/>
                     </DockPanel>
+                    <TextBlock x:Name="EpgMatchText" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,10,0,0"/>
                     <TextBlock Style="{StaticResource FieldLabel}" Text="Time shift (if programmes look early or late)"/>
                     <StackPanel x:Name="ShiftChips" Orientation="Horizontal">
                         <RadioButton Style="{StaticResource Chip}" Content="−2 h" Tag="-120" Checked="Shift_Checked"/>
@@ -177,7 +233,6 @@
                         <RadioButton Style="{StaticResource Chip}" Content="+1 h" Tag="60" Checked="Shift_Checked"/>
                         <RadioButton Style="{StaticResource Chip}" Content="+2 h" Tag="120" Checked="Shift_Checked"/>
                     </StackPanel>
-                    <TextBlock x:Name="EpgMatchText" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,14,0,0"/>
                     <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,16"/>
                     <DockPanel Margin="0,0,0,16">
                         <Button DockPanel.Dock="Right" Style="{StaticResource BaseButton}" Content="Edit channels…" Click="EditChannels_Click"
@@ -194,6 +249,12 @@
                             <TextBlock Text="Open on Live TV" FontWeight="SemiBold"/>
                             <TextBlock Text="Start on Live TV (with your last channel) instead of the Home page."
                                        Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </CheckBox>
+                    <CheckBox x:Name="DividersToggle" Style="{StaticResource Toggle}" Checked="Dividers_Changed" Unchecked="Dividers_Changed" Margin="0,0,0,16">
+                        <StackPanel>
+                            <TextBlock Text="Remove divider channels" FontWeight="SemiBold"/>
+                            <TextBlock Text="Leave out “##### UK #####” and the like" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
                     </CheckBox>
                     <CheckBox x:Name="MergeToggle" Style="{StaticResource Toggle}" Checked="Merge_Changed" Unchecked="Merge_Changed">

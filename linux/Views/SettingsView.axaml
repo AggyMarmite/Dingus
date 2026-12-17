@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:svc="clr-namespace:Dingus.Services"
+             xmlns:views="clr-namespace:Dingus.Views"
              xmlns:local="clr-namespace:Dingus"
              xmlns:v="clr-namespace:Dingus.Views"
              x:Class="Dingus.Views.SettingsView">
@@ -163,13 +164,61 @@
             <TextBlock Classes="section" Text="TV GUIDE"/>
             <Border Classes="card">
                 <StackPanel>
-                    <TextBlock Text="Guide (EPG) address" FontWeight="SemiBold"/>
-                    <TextBlock Text="Leave empty to use your provider's guide. You can add more than one, separated by commas – the first guide wins and your provider's guide fills in any channels the others miss. Channels are matched automatically by id and name."
-                               Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,3,0,10" TextWrapping="Wrap"/>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" Content="Save" Margin="8,0,0,0" Click="SaveEpgUrl_Click"/>
-                        <TextBox x:Name="EpgUrlBox" Watermark="https://example.com/epg.xml.gz"/>
+                    <TextBlock Text="Guide sources" FontWeight="SemiBold"/>
+                    <TextBlock Text="The first source that has a channel's listings is used for it, and the ones below fill in any channels it misses. Drag to change the order, or use the arrows."
+                               Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,3,0,12" TextWrapping="Wrap"/>
+                    <ItemsControl x:Name="GuideSourcesList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Classes="guiderow" Background="{StaticResource Surface2Brush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                                        CornerRadius="8" Padding="8,7" Margin="0,0,0,6" DragDrop.AllowDrop="True" Tag="{Binding}"
+                                        Opacity="{Binding Enabled, Converter={x:Static views:Converters.DimWhenOff}}">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Left" Classes="icon" Text="{x:Static local:Icons.DragVertical}" FontSize="16" Foreground="#5B6478"
+                                                   VerticalAlignment="Center" Margin="0,0,8,0" Cursor="SizeAll" ToolTip.Tip="Drag to change the order"
+                                                   PointerPressed="GuideGrip_PointerPressed" Background="Transparent"/>
+                                        <Border DockPanel.Dock="Left" Width="22" Height="22" CornerRadius="6" Background="{StaticResource Surface3Brush}" Margin="0,0,10,0"
+                                                VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Number}" FontSize="11.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding NotEditing}">
+                                            <TextBlock Text="{Binding CountText}" FontSize="11.5" Foreground="#4ADE80" VerticalAlignment="Center" Margin="8,0,10,0" IsVisible="{Binding !Failed}"/>
+                                            <TextBlock Text="{Binding CountText}" FontSize="11.5" Foreground="#F87171" VerticalAlignment="Center" Margin="8,0,10,0" IsVisible="{Binding Failed}"/>
+                                            <Button Classes="icon" Content="{x:Static local:Icons.ChevronUp}" Width="28" Height="28" FontSize="15" Click="GuideUp_Click"
+                                                    IsEnabled="{Binding CanUp}" ToolTip.Tip="Higher priority"/>
+                                            <Button Classes="icon" Content="{x:Static local:Icons.ChevronDown}" Width="28" Height="28" FontSize="15" Click="GuideDown_Click"
+                                                    IsEnabled="{Binding CanDown}" ToolTip.Tip="Lower priority"/>
+                                            <Button Classes="icon" Content="{x:Static local:Icons.Pencil}" Width="28" Height="28" FontSize="14" Click="GuideEdit_Click"
+                                                    IsVisible="{Binding IsAddress}" ToolTip.Tip="Edit"/>
+                                            <Button Classes="icon" Content="{x:Static local:Icons.Close}" Width="28" Height="28" FontSize="14" Click="GuideRemove_Click"
+                                                    IsVisible="{Binding IsAddress}" ToolTip.Tip="Remove"/>
+                                            <CheckBox Classes="toggle" IsChecked="{Binding Enabled, Mode=OneWay}" Click="GuideProvider_Click" Margin="6,0,2,0"
+                                                      IsVisible="{Binding IsProvider}" VerticalAlignment="Center" ToolTip.Tip="Use your provider's guide"/>
+                                        </StackPanel>
+                                        <DockPanel IsVisible="{Binding Editing}">
+                                            <Button DockPanel.Dock="Right" Classes="ghost" Content="Cancel" Click="GuideEditCancel_Click" Margin="6,0,0,0"/>
+                                            <Button DockPanel.Dock="Right" Content="Save" Click="GuideEditSave_Click" Margin="6,0,0,0"/>
+                                            <TextBox Text="{Binding EditText}" VerticalAlignment="Center" KeyDown="GuideEditBox_KeyDown"/>
+                                        </DockPanel>
+                                        <StackPanel VerticalAlignment="Center" IsVisible="{Binding NotEditing}">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                <Border CornerRadius="4" Padding="6,1" Background="#1C3561" VerticalAlignment="Center" IsVisible="{Binding IsProvider}">
+                                                    <TextBlock Text="PROVIDER" FontSize="9.5" FontWeight="Bold" Foreground="#9CC0FF"/>
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <DockPanel Margin="0,6,0,0">
+                        <Button DockPanel.Dock="Right" Classes="primary" Content="Add" Margin="8,0,0,0" Click="GuideAdd_Click"/>
+                        <TextBox x:Name="GuideAddBox" Watermark="Add a guide address – https://…/guide.xml or .xml.gz" KeyDown="GuideAddBox_KeyDown"/>
                     </DockPanel>
+                    <TextBlock x:Name="EpgMatchText" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,10,0,0"/>
                     <TextBlock Classes="field" Margin="0,16,0,8" Text="Time shift (if programmes look early or late)"/>
                     <StackPanel x:Name="ShiftChips" Orientation="Horizontal">
                         <RadioButton Classes="chip" Content="−2 h" Tag="-120" IsCheckedChanged="Shift_Checked"/>
@@ -178,7 +227,6 @@
                         <RadioButton Classes="chip" Content="+1 h" Tag="60" IsCheckedChanged="Shift_Checked"/>
                         <RadioButton Classes="chip" Content="+2 h" Tag="120" IsCheckedChanged="Shift_Checked"/>
                     </StackPanel>
-                    <TextBlock x:Name="EpgMatchText" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,14,0,0"/>
                     <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,16"/>
                     <DockPanel Margin="0,0,0,16">
                         <Button DockPanel.Dock="Right" Content="Edit channels…" Click="EditChannels_Click"
@@ -195,6 +243,12 @@
                             <TextBlock Text="Open on Live TV" FontWeight="SemiBold"/>
                             <TextBlock Text="Start on Live TV (with your last channel) instead of the Home page."
                                        Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </CheckBox>
+                    <CheckBox x:Name="DividersToggle" Classes="toggle" IsCheckedChanged="Dividers_Changed" Margin="0,0,0,16">
+                        <StackPanel>
+                            <TextBlock Text="Remove divider channels" FontWeight="SemiBold"/>
+                            <TextBlock Text="Leave out “##### UK #####” and the like" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
                     </CheckBox>
                     <CheckBox x:Name="MergeToggle" Classes="toggle" IsCheckedChanged="Merge_Changed">

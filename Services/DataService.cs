@@ -138,7 +138,7 @@ public sealed class DataService
         S.Playlists.FirstOrDefault(p => p.Id == S.ActivePlaylistId) ?? S.Playlists.FirstOrDefault();
 
     static string CatalogFile(PlaylistConfig p) => Path.Combine(AppPaths.PlaylistDir(p.Id), "catalog.json");
-    static string EpgFile(PlaylistConfig p) => Path.Combine(AppPaths.PlaylistDir(p.Id), "epg.xml");
+    public string EpgFile(PlaylistConfig p) => Path.Combine(AppPaths.PlaylistDir(p.Id), "epg.xml");
 
     void SetBusy(bool busy, string text)
     {
@@ -212,8 +212,7 @@ public sealed class DataService
         var channels = GuideChannels();
         var shift = S.EpgShiftMinutes;
         var overrides = new Dictionary<string, string>(p.EpgOverrides);
-        EpgService.AddCorrections(file, channels, overrides);
-        var epg = await Task.Run(() => EpgService.LoadOrParse(file, channels, shift, overrides));
+            var epg = await Task.Run(() => EpgService.LoadOrParse(file, channels, shift, overrides));
         if (gen != _gen) return;
         SetEpg(epg);
         Raise(EpgChanged, "new guide");
@@ -242,7 +241,6 @@ public sealed class DataService
         {
             var data = await Failover.LoadAsync(p, () => p.Type == PlaylistType.Xtream ? FetchXtreamAsync(p, ct) : FetchM3uAsync(p, ct), ct);
             if (gen != _gen) return;
-            RemoveDividers(data);
             var file = CatalogFile(p);
             bool showingSaved = Catalog.Channels.Count + Catalog.Movies.Count + Catalog.Series.Count > 0;
             // Same as the copy on screen (the usual case when Dingus opens)? Then nothing needs rebuilding – only the
@@ -264,6 +262,7 @@ public sealed class DataService
             else
             {
                 await Task.Run(() => Time("playlist: saving a copy", () => WriteCatalog(file, data)));
+                RemoveDividers(data); // (on screen only: the saved copy keeps them, so the switch can bring them back)
                 Catalog = data;
                 Raise(CatalogChanged, "new playlist");
                 Memory.CompactSoon();
@@ -332,9 +331,13 @@ public sealed class DataService
     /// <summary>"##### Locals #####", "===== SPORT =====" or a name with no letters or numbers: a divider, not a channel.</summary>
     public static bool IsDivider(string name) => string.IsNullOrWhiteSpace(name) || DividerRx.IsMatch(name) || !name.Any(char.IsLetterOrDigit);
 
-    /// <summary>Leaves out the divider "channels" some providers put between groups – anywhere in a category, as on the Fire TV.</summary>
+    /// <summary>
+    /// Leaves out the divider "channels" some providers put between groups – anywhere in a category, as on the Fire TV
+    /// (Settings → Remove divider channels).
+    /// </summary>
     static void RemoveDividers(CatalogData d)
     {
+        if (!SettingsStore.Current.RemoveDividers) return;
         int n = d.Channels.RemoveAll(c => IsDivider(c.Name));
         if (n > 0) Log.Info($"Left out {n} divider channel(s)");
     }
@@ -430,14 +433,12 @@ public sealed class DataService
         try
         {
             await EpgService.DownloadAllAsync(urls, EpgFile(p), ct);
-            await EpgService.DownloadCorrectionsAsync(urls, EpgFile(p), ct);
             if (gen != _gen) return;
             SetBusy(true, "Matching TV guide…");
             var channels = GuideChannels();
             var shift = S.EpgShiftMinutes;
             var file = EpgFile(p);
             var overrides = new Dictionary<string, string>(p.EpgOverrides);
-            EpgService.AddCorrections(file, channels, overrides);
             var epg = await Task.Run(() => EpgService.LoadOrParse(file, channels, shift, overrides));
             if (gen != _gen) return;
             SetEpg(epg);
@@ -457,22 +458,10 @@ public sealed class DataService
     }
 
     /// <summary>
-    /// Every guide to use, best first: the guide address(es) you typed, then the provider's own guide. Channels are
-    /// matched to the first guide that has them, so your guide wins and the provider's fills in whatever it lacks.
+    /// Every guide to use, best first (Settings → TV guide → Guide sources). Channels are matched to the first guide that
+    /// has them, so higher sources win and lower ones fill in whatever they lack.
     /// </summary>
-    public List<string> EpgUrlsFor(PlaylistConfig p)
-    {
-        var list = new List<string>();
-        void Add(string s)
-        {
-            foreach (var u in EpgService.SplitUrls(s))
-                if (!list.Contains(u, StringComparer.OrdinalIgnoreCase)) list.Add(u);
-        }
-        Add(p.EpgUrl);
-        if (p.Type == PlaylistType.Xtream) Add(new XtreamClient(p).EpgUrl);
-        else Add(Catalog.SourceEpgUrl);
-        return list;
-    }
+    public List<string> EpgUrlsFor(PlaylistConfig p) => GuideSources.Urls(p);
 
     // ---------------------------------------------------------------- urls & details
 

@@ -26,6 +26,8 @@ public partial class SettingsView : UserControl, IPage
         DataService.Instance.EpgChanged += () => { if (IsEffectivelyVisible) PopulateStatus(); };
         DataService.Instance.BusyChanged += (busy, _) => { if (!busy && IsVisible) PopulateStatus(); };
         VpnCard.AddHandler(Avalonia.Input.DragDrop.DropEvent, VpnCard_Drop);
+        GuideSourcesList.AddHandler(Avalonia.Input.DragDrop.DragOverEvent, GuideList_DragOver);
+        GuideSourcesList.AddHandler(Avalonia.Input.DragDrop.DropEvent, GuideList_Drop);
 
     }
 
@@ -54,10 +56,11 @@ public partial class SettingsView : UserControl, IPage
             PopulateVpn();
 
             var p = DataService.Instance.Active;
-            EpgUrlBox.Text = p?.EpgUrl ?? "";
+            PopulateGuideSources();
             AutoRefreshToggle.IsChecked = S.AutoRefresh;
             HwToggle.IsChecked = S.HardwareDecoding;
             MergeToggle.IsChecked = S.MergeDuplicates;
+            DividersToggle.IsChecked = S.RemoveDividers;
             StartGuideToggle.IsChecked = S.StartOnGuide;
             TimeshiftToggle.IsChecked = S.Timeshift;
             CheckChip(AudioLangChips, S.AudioLanguage ?? "");
@@ -382,6 +385,8 @@ public partial class SettingsView : UserControl, IPage
         EpgUpdated.Text = p == null || p.LastEpgRefreshUtc == default
             ? "Never downloaded"
             : $"Last updated {Ago(p.LastEpgRefreshUtc)}";
+        if (_guideRedo && !ds.IsBusy) { _guideRedo = false; _ = ds.RefreshEpgAsync(); }
+        PopulateGuideSources();
         EpgMatchText.Text = ds.Catalog.Channels.Count == 0
             ? ""
             : $"{ds.Epg.MatchedChannels:N0} of {ds.Catalog.Channels.Count:N0} channels have guide data.";
@@ -543,15 +548,6 @@ public partial class SettingsView : UserControl, IPage
 
     // ------------------------------------------------------------------ guide
 
-    async void SaveEpgUrl_Click(object sender, RoutedEventArgs e)
-    {
-        var p = DataService.Instance.Active;
-        if (p == null) return;
-        p.EpgUrl = EpgUrlBox.Text.Trim();
-        SettingsStore.Save();
-        await DataService.Instance.RefreshEpgAsync();
-    }
-
     async void Shift_Checked(object sender, RoutedEventArgs e)
     {
         if (_loading || !TryTag(sender, out var v)) return;
@@ -602,6 +598,14 @@ public partial class SettingsView : UserControl, IPage
         if (_loading) return;
         S.StartOnGuide = StartGuideToggle.IsChecked == true;
         SettingsStore.Save();
+    }
+
+    async void Dividers_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        S.RemoveDividers = DividersToggle.IsChecked == true;
+        SettingsStore.Save();
+        await DataService.Instance.LoadActiveAsync(); // the saved playlist again, with or without them
     }
 
     void Merge_Changed(object sender, RoutedEventArgs e)
@@ -782,5 +786,140 @@ public partial class SettingsView : UserControl, IPage
         int n = Vpn.AddFiles(files);
         MainWindow.Instance?.ShowToast(n == 0 ? "Those weren't WireGuard config files." : $"Added {n} VPN location{(n == 1 ? "" : "s")}");
         PopulateVpn();
+    }
+
+    // ------------------------------------------------------------------ TV guide sources
+
+    void PopulateGuideSources()
+    {
+        var p = DataService.Instance.Active;
+        GuideSourcesList.ItemsSource = p == null ? null : GuideSources.Items(p);
+    }
+
+    GuideSourceItem ItemOf(object sender) => (sender as Control)?.DataContext as GuideSourceItem;
+
+    /// <summary>The list changed: show it, then update the guide from the sources in their new order.</summary>
+    async void ApplyGuideSources()
+    {
+        PopulateGuideSources();
+        var ds = DataService.Instance;
+        if (ds.IsBusy) { MainWindow.Instance?.ShowToast("The TV guide updates with your new sources after this update"); _guideRedo = true; return; }
+        await ds.RefreshEpgAsync();
+        PopulateGuideSources();
+    }
+
+    bool _guideRedo;
+
+    void GuideUp_Click(object sender, RoutedEventArgs e) => MoveGuide(ItemOf(sender), -1);
+    void GuideDown_Click(object sender, RoutedEventArgs e) => MoveGuide(ItemOf(sender), 1);
+
+    void MoveGuide(GuideSourceItem it, int delta)
+    {
+        var p = DataService.Instance.Active;
+        if (it == null || p == null) return;
+        GuideSources.Move(p, it.Index, it.Index + delta);
+        ApplyGuideSources();
+    }
+
+    void GuideEdit_Click(object sender, RoutedEventArgs e)
+    {
+        var it = ItemOf(sender);
+        if (it == null) return;
+        it.EditText = it.Url;
+        it.Editing = true;
+    }
+
+    void GuideEditCancel_Click(object sender, RoutedEventArgs e) { if (ItemOf(sender) is { } it) it.Editing = false; }
+
+    void GuideEditSave_Click(object sender, RoutedEventArgs e) => SaveGuideEdit(ItemOf(sender));
+
+    void SaveGuideEdit(GuideSourceItem it)
+    {
+        var p = DataService.Instance.Active;
+        if (it == null || p == null) return;
+        if (!GuideSources.Edit(p, it.Index, it.EditText)) { MainWindow.Instance?.ShowToast("That isn't a web address – it should start with http:// or https://"); return; }
+        ApplyGuideSources();
+    }
+
+    void GuideRemove_Click(object sender, RoutedEventArgs e)
+    {
+        var p = DataService.Instance.Active;
+        if (ItemOf(sender) is not { } it || p == null) return;
+        GuideSources.Remove(p, it.Index);
+        ApplyGuideSources();
+    }
+
+    void GuideProvider_Click(object sender, RoutedEventArgs e)
+    {
+        var p = DataService.Instance.Active;
+        if (p == null || sender is not CheckBox cb) return;
+        GuideSources.SetProvider(p, cb.IsChecked == true);
+        ApplyGuideSources();
+    }
+
+    void GuideAdd_Click(object sender, RoutedEventArgs e)
+    {
+        var p = DataService.Instance.Active;
+        if (p == null || string.IsNullOrWhiteSpace(GuideAddBox.Text)) return;
+        if (!GuideSources.Add(p, GuideAddBox.Text)) { MainWindow.Instance?.ShowToast("That isn't a web address – it should start with http:// or https://"); return; }
+        GuideAddBox.Text = "";
+        ApplyGuideSources();
+    }
+
+    void GuideMoveTo(GuideSourceItem from, GuideSourceItem to)
+    {
+        var p = DataService.Instance.Active;
+        if (from == null || to == null || p == null || from.Index == to.Index) return;
+        GuideSources.Move(p, from.Index, to.Index);
+        ApplyGuideSources();
+    }
+
+    void GuideAddBox_KeyDown(object sender, Avalonia.Input.KeyEventArgs e)
+    {
+        if (e.Key == Avalonia.Input.Key.Enter) { GuideAdd_Click(sender, e); e.Handled = true; }
+    }
+
+    void GuideEditBox_KeyDown(object sender, Avalonia.Input.KeyEventArgs e)
+    {
+        if (ItemOf(sender) is not { } it) return;
+        if (e.Key == Avalonia.Input.Key.Enter) { SaveGuideEdit(it); e.Handled = true; }
+        else if (e.Key == Avalonia.Input.Key.Escape) { it.Editing = false; e.Handled = true; }
+    }
+
+    async void GuideGrip_PointerPressed(object sender, Avalonia.Input.PointerPressedEventArgs e)
+    {
+        if (ItemOf(sender) is not { } it) return;
+        var data = new Avalonia.Input.DataObject();
+        data.Set("DingusGuideSource", it);
+        await Avalonia.Input.DragDrop.DoDragDrop(e, data, Avalonia.Input.DragDropEffects.Move);
+    }
+
+    static Border GuideRowAt(object source)
+    {
+        for (var v = source as Avalonia.Visual; v != null; v = Avalonia.VisualTree.VisualExtensions.GetVisualParent(v))
+            if (v is Border b && b.Classes.Contains("guiderow")) return b;
+        return null;
+    }
+
+    Border _guideOver;
+
+    void GuideList_DragOver(object sender, Avalonia.Input.DragEventArgs e)
+    {
+        bool ok = e.Data.Contains("DingusGuideSource");
+        e.DragEffects = ok ? Avalonia.Input.DragDropEffects.Move : Avalonia.Input.DragDropEffects.None;
+        var row = ok ? GuideRowAt(e.Source) : null;
+        if (row != _guideOver)
+        {
+            if (_guideOver != null) _guideOver.BorderBrush = (Avalonia.Media.IBrush)this.FindResource("LineBrush");
+            _guideOver = row;
+            if (row != null) row.BorderBrush = (Avalonia.Media.IBrush)this.FindResource("AccentBrush");
+        }
+        e.Handled = true;
+    }
+
+    void GuideList_Drop(object sender, Avalonia.Input.DragEventArgs e)
+    {
+        if (_guideOver != null) { _guideOver.BorderBrush = (Avalonia.Media.IBrush)this.FindResource("LineBrush"); _guideOver = null; }
+        if (e.Data.Get("DingusGuideSource") is GuideSourceItem from && GuideRowAt(e.Source)?.Tag is GuideSourceItem to) GuideMoveTo(from, to);
     }
 }

@@ -26,7 +26,7 @@ public partial class PlaylistDialog : Window
             UserBox.Text = existing.Username;
             PassBox.Text = existing.Password;
             M3uBox.Text = existing.M3uUrl;
-            EpgBox.Text = existing.EpgUrl;
+            EpgBox.Text = GuideSources.First(existing);
             BackupBox.Text = string.Join(Environment.NewLine, existing.BackupServers);
             (existing.Type == PlaylistType.M3U ? TypeM3u : TypeXtream).IsChecked = true;
         }
@@ -108,7 +108,7 @@ public partial class PlaylistDialog : Window
         p.Username = IsXtream ? user : "";
         p.Password = IsXtream ? pass : "";
         p.M3uUrl = IsXtream ? "" : m3u;
-        p.EpgUrl = epg;
+        GuideSources.SetFirst(p, epg); // (your first guide source; the rest are in Settings → TV guide)
         var normal = IsXtream ? backups.Select(XtreamClient.NormalizeServer).ToList() : backups;
         if (!normal.SequenceEqual(p.BackupServers)) p.ActiveServerIndex = 0; // the list changed: start from the main one again
         p.BackupServers = normal;
