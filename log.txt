@@ -1,0 +1,15 @@
+--------- beginning of system
+--------- beginning of main
+12-17 17:08:50.033 13094 13094 I DINGUS-TEST: main-shown
+12-17 17:08:50.033 13094 13094 I DINGUS-TEST: guide-showing 0
+12-17 17:08:50.051 13094 13094 I DINGUS-TEST: vpn connect-call Test auto=false need=true wanted=false fixing=false quiet=false fb=false search=null keep=false from=Vpn.connect$default:505>MainActivity$handleTestExtrasOnce$5$1.invokeSuspend:187
+12-17 17:08:50.056 13094 13239 I DINGUS-TEST: vpn connecting Test
+12-17 17:08:50.078 13094 13094 I DINGUS-TEST: notice-retext ⛨  VPN connecting to Test…
+12-17 17:08:50.078 13094 13094 I DINGUS-TEST: notice-working ⛨  VPN connecting to Test…
+12-17 17:08:59.088 13094 13094 I DINGUS-TEST: account null/null online
+12-17 17:09:04.261 13094 13239 I DINGUS-TEST: vpn-no-playlist Test
+12-17 17:09:04.261 13094 13239 I DINGUS-TEST: vpn error Test doesn't work with your playlist
+12-17 17:09:04.451 13094 13094 I DINGUS-TEST: main-shown
+12-17 17:09:04.451 13094 13094 I DINGUS-TEST: guide-showing 0
+12-17 17:09:04.452 13094 13094 I DINGUS-TEST: vpn disconnect-call
+12-17 17:09:04.452 13094 13239 I DINGUS-TEST: vpn off 

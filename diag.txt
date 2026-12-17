@@ -1,0 +1,66 @@
+== first failure: LEFT on Search opens the side menu
+    mFocusedApp=Token{7241b88 ActivityRecord{8445b2b u0 app.dingus.tv/.SearchActivity t6}}
+  mCurrentFocus=Window{ea36834 u0 app.dingus.tv/app.dingus.tv.SearchActivity}
+  mFocusedApp=AppWindowToken{df35921 token=Token{7241b88 ActivityRecord{8445b2b u0 app.dingus.tv/.SearchActivity t6}}}
+pid 11898
+trace trace_00
+"main" prio=5 tid=1 Native
+  | group="main" sCount=1 dsCount=0 flags=1 obj=0x750b45a8 self=0xe3759000
+  | sysTid=11898 nice=-10 cgrp=default sched=0/0 handle=0xe83e0494
+  | state=S schedstat=( 821780980 773471675 927 ) utm=72 stm=10 core=0 HZ=100
+  | stack=0xff536000-0xff538000 stackSize=8MB
+  | held mutexes=
+  kernel: ep_poll+0x28e/0x33f
+  kernel: SyS_epoll_wait+0x96/0xb4
+  kernel: SyS_epoll_pwait+0x93/0x114
+  kernel: do_fast_syscall_32+0xd5/0x148
+  kernel: sysenter_flags_fixed+0x8/0x12
+  native: #00 pc 00000b39  [vdso] (__kernel_vsyscall+9)
+  native: #01 pc 0007621b  /system/lib/libc.so (__epoll_pwait+43)
+  native: #02 pc 00031e8d  /system/lib/libc.so (epoll_wait+45)
+  native: #03 pc 00013567  /system/lib/libutils.so (android::Looper::pollInner(int)+183)
+  native: #04 pc 0001340b  /system/lib/libutils.so (android::Looper::pollOnce(int, int*, int*, void**)+43)
+  native: #05 pc 000e415b  /system/lib/libandroid_runtime.so (android::android_os_MessageQueue_nativePollOnce(_JNIEnv*, _jobject*, long long, int)+59)
+  at android.os.MessageQueue.nativePollOnce(Native method)
+  at android.os.MessageQueue.next(MessageQueue.java:326)
+  at android.os.Looper.loop(Looper.java:160)
+  at android.app.ActivityThread.main(ActivityThread.java:6669)
+  at java.lang.reflect.Method.invoke(Native method)
+  at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:493)
+  at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:858)
+
+  | group="main" sCount=1 dsCount=0 flags=1 obj=0x157cb150 self=0xdd596600
+  | sysTid=11905 nice=9 cgrp=default sched=0/0 handle=0xdd57f970
+  | state=S schedstat=( 341180685 1278583727 552 ) utm=16 stm=18 core=0 HZ=100
+  | stack=0xdd481000-0xdd483000 stackSize=1022KB
+  | held mutexes=
+  kernel: futex_wait_queue_me+0xcb/0x11b
+  kernel: futex_wait+0x120/0x25e
+  kernel: do_futex+0xbe/0x468
+  kernel: compat_SyS_futex+0xb9/0x13b
+  kernel: do_fast_syscall_32+0xd5/0x148
+  kernel: sysenter_flags_fixed+0x8/0x12
+  native: #00 pc 00000b37  [vdso] (__kernel_vsyscall+7)
+  native: #01 pc 0001fdf8  /system/lib/libc.so (syscall+40)
+  native: #02 pc 000aba5e  /system/lib/libart.so (art::ConditionVariable::WaitHoldingLocks(art::Thread*)+110)
+  native: #03 pc 000ab9e3  /system/lib/libart.so (art::ConditionVariable::Wait(art::Thread*)+35)
+  native: #04 pc 0052ff85  /system/lib/libart.so (art::ThreadPool::GetTask(art::Thread*)+261)
+  native: #05 pc 0052f355  /system/lib/libart.so (art::ThreadPoolWorker::Run()+117)
+  native: #06 pc 0052ed7b  /system/lib/libart.so (art::ThreadPoolWorker::Callback(void*)+139)
+  native: #07 pc 0008f065  /system/lib/libc.so (__pthread_start(void*)+53)
+  native: #08 pc 0002485b  /system/lib/libc.so (__start_thread+75)
+  (no managed stack frames)
+
+  | group="main" sCount=1 dsCount=0 flags=1 obj=0x157c02a8 self=0xda978e00
+  | sysTid=11912 nice=0 cgrp=default sched=0/0 handle=0xcce3d970
+  | state=S schedstat=( 434846 4122662 4 ) utm=0 stm=0 core=0 HZ=100
+  | stack=0xccd42000-0xccd44000 stackSize=1010KB
+  | held mutexes=
+  kernel: binder_thread_read+0x36c/0xda1
+  kernel: binder_ioctl_write_read.constprop.43+0x15e/0x250
+  kernel: binder_ioctl+0x195/0x4e5
+  kernel: compat_SyS_ioctl+0x1cb/0xced
+  kernel: do_fast_syscall_32+0xd5/0x148
+  kernel: sysenter_flags_fixed+0x8/0x12
+  native: #00 pc 00000b37  [vdso] (__kernel_vsyscall+7)
+  native: #01 pc 0007649c  /system/lib/libc.so (__ioctl+28)

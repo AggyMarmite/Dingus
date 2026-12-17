@@ -1,0 +1,20 @@
+--------- beginning of system
+--------- beginning of main
+E/memtrack( 1856): Couldn't load memtrack module
+W/android.os.Debug( 1856): failed to get memory consumption info: -1
+E/memtrack( 1856): Couldn't load memtrack module
+W/android.os.Debug( 1856): failed to get memory consumption info: -1
+E/memtrack( 1856): Couldn't load memtrack module
+W/android.os.Debug( 1856): failed to get memory consumption info: -1
+E/memtrack( 1856): Couldn't load memtrack module
+W/android.os.Debug( 1856): failed to get memory consumption info: -1
+E/WireGuard/GoBackend/dingus(13094): UAPIOpen: mkdir /data/data/com.wireguard.android: permission denied
+E/memtrack( 1856): Couldn't load memtrack module
+W/android.os.Debug( 1856): failed to get memory consumption info: -1
+E/memtrack( 1856): Couldn't load memtrack module
+W/android.os.Debug( 1856): failed to get memory consumption info: -1
+E/memtrack( 1856): Couldn't load memtrack module
+W/android.os.Debug( 1856): failed to get memory consumption info: -1
+W/android.fg( 1856): type=1400 audit(0.0:36): avc: denied { sys_module } for capability=16 scontext=u:r:system_server:s0 tcontext=u:r:system_server:s0 tclass=capability permissive=0
+E/memtrack( 1856): Couldn't load memtrack module
+W/android.os.Debug( 1856): failed to get memory consumption info: -1
