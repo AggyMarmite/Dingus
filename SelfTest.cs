@@ -200,6 +200,8 @@ public static class SelfTest
                 match.Close();
             }
 
+            await MergeCategory(main);
+
             var card = ReminderService.SelfTestCard();
             await Idle(800);
             if (card != null) { Snap((FrameworkElement)card.Content, "12-reminder"); card.Close(); }
@@ -342,6 +344,35 @@ public static class SelfTest
         await Idle(1200);
         if (name != null) Snap(main.SelfTestRoot, name);
         if (search != null) main.SelfTestSearch("");
+    }
+
+    /// <summary>
+    /// Merging a Live TV category into another (Settings → Your merges): one category fewer, no channel lost, the merge
+    /// listed – and all back as it was once it's undone.
+    /// </summary>
+    static async Task MergeCategory(MainWindow main)
+    {
+        var ds = DataService.Instance;
+        var cats = ds.Catalog.LiveCategories;
+        if (cats.Count < 2 || ds.Active == null) { Note("merge a category: not enough categories to try"); return; }
+        string into = cats[0].Id, from = cats[1].Id;
+        int catsBefore = cats.Count, chBefore = ds.Catalog.Channels.Count;
+        var w = new MergeCategoryWindow(from, into) { Owner = main };
+        w.Show();
+        await Idle(1000);
+        Snap((FrameworkElement)w.Content, "13c-merge-category");
+        w.Close();
+        await ds.SetCategoryMergeAsync(from, into);
+        await Idle(1500);
+        int catsAfter = ds.Catalog.LiveCategories.Count, chAfter = ds.Catalog.Channels.Count;
+        var listed = ds.CategoryMerges();
+        ds.Active.CategoryMerges.Clear();
+        SettingsStore.Save();
+        await ds.LoadActiveAsync();
+        await Idle(1500);
+        Note($"merge a category: {catsBefore} → {catsAfter} categories, {chBefore} → {chAfter} channels, listed: {string.Join(", ", listed.Select(m => $"{m.FromName} → {m.IntoName} ({m.Note})"))}, back to {ds.Catalog.LiveCategories.Count}");
+        if (catsAfter != catsBefore - 1 || chAfter != chBefore || listed.Count == 0 || ds.Catalog.LiveCategories.Count != catsBefore)
+            Error(new Exception("Merging a category into another didn't leave one category fewer with every channel (or undoing it didn't bring it back)."));
     }
 
     internal static void SnapForPerf(MainWindow main, string name) => Snap(main.SelfTestRoot, name);

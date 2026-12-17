@@ -257,6 +257,15 @@
                             <TextBlock Text="e.g. “UK| GENERAL” and “UK| GENERAL HEVC” as one, in the first one's order, each channel beside its match" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
                     </CheckBox>
+                    <StackPanel Margin="0,0,0,16">
+                        <TextBlock Text="Your merges" FontWeight="SemiBold"/>
+                        <TextBlock Text="Categories you've put into another one. Matching channels become one channel with extra sources."
+                                   Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,3,0,10" TextWrapping="Wrap"/>
+                        <Border x:Name="MergesBox" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8" Margin="0,0,0,10">
+                            <StackPanel x:Name="MergesList"/>
+                        </Border>
+                        <Button Style="{StaticResource BaseButton}" Content="+  Merge a category" HorizontalAlignment="Left" Click="MergeCategory_Click"/>
+                    </StackPanel>
                     <CheckBox x:Name="DividersToggle" Style="{StaticResource Toggle}" Checked="Dividers_Changed" Unchecked="Dividers_Changed" Margin="0,0,0,16">
                         <StackPanel>
                             <TextBlock Text="Remove divider channels" FontWeight="SemiBold"/>

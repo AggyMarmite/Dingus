@@ -1,0 +1,63 @@
+<Window x:Class="Dingus.Views.MergeCategoryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Merge a category" Width="460" Height="520" WindowStyle="None" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Topmost="True"
+        Background="{StaticResource SurfaceBrush}" Foreground="{StaticResource TextBrush}"
+        BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+        FontFamily="{StaticResource UiFont}" FontSize="13" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+    <Grid Margin="20">
+        <!-- The form -->
+        <DockPanel x:Name="Form">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE8BB;" FontSize="11" Click="Cancel_Click"/>
+                <TextBlock Text="Merge a category" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            </DockPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Style="{StaticResource GhostButton}" Content="Cancel" Click="Cancel_Click" Margin="0,0,8,0"/>
+                <Button x:Name="MergeButton" Style="{StaticResource PrimaryButton}" Content="Merge" Click="Merge_Click"/>
+            </StackPanel>
+            <StackPanel>
+                <TextBlock Text="Merge" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,0,0,4"/>
+                <Button x:Name="FromField" Style="{StaticResource BaseButton}" HorizontalContentAlignment="Stretch" Click="FromField_Click" Margin="0,0,0,12">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="11"
+                                   Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        <TextBlock x:Name="FromText" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                </Button>
+                <TextBlock Text="Into" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,0,0,4"/>
+                <Button x:Name="IntoField" Style="{StaticResource BaseButton}" HorizontalContentAlignment="Stretch" Click="IntoField_Click" Margin="0,0,0,16">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="11"
+                                   Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        <TextBlock x:Name="IntoText" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                </Button>
+                <Border Background="{StaticResource Surface2Brush}" CornerRadius="8" Padding="12,10">
+                    <TextBlock x:Name="Preview" Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap"/>
+                </Border>
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Choosing a category for one of the fields -->
+        <DockPanel x:Name="Picker" Visibility="Collapsed">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Content="&#xE72B;" FontSize="12" Click="PickerBack_Click"
+                        ToolTip="Back (Esc)" Margin="0,0,8,0"/>
+                <TextBlock x:Name="PickerHeading" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            </DockPanel>
+            <TextBox x:Name="PickerSearch" DockPanel.Dock="Top" Tag="Search categories" Margin="0,0,0,10"
+                     TextChanged="PickerSearch_Changed" PreviewKeyDown="PickerSearch_KeyDown"/>
+            <ListBox x:Name="PickerList" Style="{StaticResource CleanList}" ItemContainerStyle="{StaticResource CategoryItem}"
+                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                     PreviewMouseLeftButtonUp="PickerList_Click" KeyDown="PickerList_KeyDown">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Name}" Padding="4,8" TextTrimming="CharacterEllipsis"/>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+    </Grid>
+</Window>

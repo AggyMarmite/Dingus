@@ -1,0 +1,60 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Dingus"
+        x:Class="Dingus.Views.MergeCategoryWindow"
+        Title="Merge a category" Width="460" Height="520" SystemDecorations="BorderOnly" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource SurfaceBrush}">
+    <Grid Margin="20">
+        <!-- The form -->
+        <DockPanel x:Name="Form">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+                <Button DockPanel.Dock="Right" Classes="icon" Content="{x:Static local:Icons.Close}" FontSize="11" Click="Cancel_Click"/>
+                <TextBlock Text="Merge a category" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            </DockPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Classes="ghost" Content="Cancel" Click="Cancel_Click" Margin="0,0,8,0"/>
+                <Button x:Name="MergeButton" Classes="primary" Content="Merge" Click="Merge_Click"/>
+            </StackPanel>
+            <StackPanel>
+                <TextBlock Text="Merge" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,0,0,4"/>
+                <Button x:Name="FromField" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Click="FromField_Click" Margin="0,0,0,12">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Classes="icon" Text="{x:Static local:Icons.ChevronDown}" FontSize="14"
+                                   Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        <TextBlock x:Name="FromText" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </Button>
+                <TextBlock Text="Into" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,0,0,4"/>
+                <Button x:Name="IntoField" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Click="IntoField_Click" Margin="0,0,0,16">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Classes="icon" Text="{x:Static local:Icons.ChevronDown}" FontSize="14"
+                                   Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        <TextBlock x:Name="IntoText" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </Button>
+                <Border Background="{StaticResource Surface2Brush}" CornerRadius="8" Padding="12,10">
+                    <TextBlock x:Name="Preview" Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap"/>
+                </Border>
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Choosing a category for one of the fields -->
+        <DockPanel x:Name="Picker" IsVisible="False">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                <Button DockPanel.Dock="Left" Classes="icon" Content="{x:Static local:Icons.ChevronLeft}" FontSize="16" Click="PickerBack_Click"
+                        ToolTip.Tip="Back (Esc)" Margin="0,0,8,0"/>
+                <TextBlock x:Name="PickerHeading" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            </DockPanel>
+            <TextBox x:Name="PickerSearch" DockPanel.Dock="Top" Watermark="Search categories" Margin="0,0,0,10"
+                     TextChanged="PickerSearch_Changed" KeyDown="PickerSearch_KeyDown"/>
+            <ListBox x:Name="PickerList" Classes="clean categories" KeyDown="PickerList_KeyDown" Tapped="PickerList_Tapped">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Name}" Padding="4,8" TextTrimming="CharacterEllipsis"/>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+    </Grid>
+</Window>

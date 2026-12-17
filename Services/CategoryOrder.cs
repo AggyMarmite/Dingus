@@ -97,6 +97,13 @@ public static class CategoryOrder
             MainWindow.Instance?.ShowToast("Category hidden  ·  show it again in Settings → Categories");
         };
         m.Items.Add(hide);
+        if (kind == "live")
+        {
+            // Put this category's channels into another one (matching channels become one with extra sources).
+            var merge = new MenuItem { Header = "Merge into…" };
+            merge.Click += (_, _) => Views.MergeCategoryWindow.Open(null, id);
+            m.Items.Add(merge);
+        }
         return m;
     }
 }

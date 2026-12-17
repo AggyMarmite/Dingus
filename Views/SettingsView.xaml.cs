@@ -58,6 +58,7 @@ public partial class SettingsView : UserControl, IPage
             MergeToggle.IsChecked = S.MergeDuplicates;
             DividersToggle.IsChecked = S.RemoveDividers;
             MergeCatsToggle.IsChecked = S.MergeCategories;
+            PopulateMerges();
             StartGuideToggle.IsChecked = S.StartOnGuide;
             BatteryToggle.IsChecked = S.BatteryAware;
             LowMemToggle.IsChecked = S.LowMemoryInterface;
@@ -657,6 +658,42 @@ public partial class SettingsView : UserControl, IPage
         S.MergeCategories = MergeCatsToggle.IsChecked == true;
         SettingsStore.Save();
         await DataService.Instance.LoadActiveAsync(); // the saved playlist again, with or without merging
+    }
+
+    /// <summary>Your merges: one row each ("UK| Discovery+ → UK| Entertainment", what it did, ✕ to undo).</summary>
+    void PopulateMerges()
+    {
+        MergesList.Children.Clear();
+        var merges = DataService.Instance.CategoryMerges();
+        MergesBox.Visibility = merges.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        for (int i = 0; i < merges.Count; i++)
+        {
+            var m = merges[i];
+            var undo = new Button { Style = (Style)FindResource("IconButton"), Content = "\uE8BB", FontSize = 10, ToolTip = "Undo this merge", Tag = m.From };
+            undo.Click += UndoMerge_Click;
+            var row = new DockPanel { Margin = new Thickness(12, 4, 4, 4) };
+            DockPanel.SetDock(undo, Dock.Right);
+            row.Children.Add(undo);
+            var note = new TextBlock { Text = m.Note, Foreground = (System.Windows.Media.Brush)FindResource("MutedBrush"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 6, 0) };
+            DockPanel.SetDock(note, Dock.Right);
+            row.Children.Add(note);
+            var names = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = m.FromName + "  →  " + m.IntoName };
+            names.Inlines.Add(new System.Windows.Documents.Run(m.FromName));
+            names.Inlines.Add(new System.Windows.Documents.Run("  →  ") { Foreground = (System.Windows.Media.Brush)FindResource("MutedBrush") });
+            names.Inlines.Add(new System.Windows.Documents.Run(m.IntoName));
+            row.Children.Add(names);
+            var b = new Border { Child = row, BorderBrush = (System.Windows.Media.Brush)FindResource("LineBrush"), BorderThickness = new Thickness(0, i == 0 ? 0 : 1, 0, 0) };
+            MergesList.Children.Add(b);
+        }
+    }
+
+    void MergeCategory_Click(object sender, RoutedEventArgs e) => MergeCategoryWindow.Open(Window.GetWindow(this), null);
+
+    async void UndoMerge_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not string from) return;
+        await DataService.Instance.SetCategoryMergeAsync(from, null);
+        MainWindow.Instance?.ShowToast("Merge undone");
     }
 
     async void Dividers_Changed(object sender, RoutedEventArgs e)

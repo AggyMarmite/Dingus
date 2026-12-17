@@ -367,26 +367,51 @@ public sealed class DataService
     static void MergeCategories(CatalogData d)
     {
         _mergedMembers = new();
-        if (!SettingsStore.Current.MergeCategories || d.LiveCategories.Count < 2) return;
+        _manualStats = new();
+        _rawLive = d.LiveCategories;
+        _rawByCat = null;
+        bool auto = SettingsStore.Current.MergeCategories;
+        var manual = Instance.Active?.CategoryMerges;
+        if (d.LiveCategories.Count < 2 || (!auto && (manual == null || manual.Count == 0))) return;
         // Only categories treated the same are merged: a hidden or parental-locked one is never merged with one you can
-        // see (its channels would show), nor the other way round.
+        // see (its channels would show), nor the other way round. (One you've merged yourself goes with the category
+        // you put it into – but never a locked one into an unlocked one, or the other way round.)
         var hidden = Instance.HiddenSet("live", includeLocked: false);
         var locked = Parental.LockedSet("live");
+        var ids = new HashSet<string>(d.LiveCategories.Select(c => c.Id));
         var groups = new List<List<Category>>();
         var byKey = new Dictionary<string, List<Category>>();
+        var groupOf = new Dictionary<string, List<Category>>();
+        var mine = new List<(Category c, string into)>();
         foreach (var c in d.LiveCategories)
         {
-            var k = CategoryKey(c.Name);
-            // A name that's little more than a quality word ("UK| HD", "UK| SD", "4K") stays a category of its own.
-            if (k.Replace(" ", "").Length < 4) k = "\0" + c.Id;
+            var into = ManualTarget(manual, ids, c.Id);
+            if (into != null && locked.Contains(c.Id) == locked.Contains(into)) { mine.Add((c, into)); continue; }
+            string k;
+            if (auto)
+            {
+                k = CategoryKey(c.Name);
+                // A name that's little more than a quality word ("UK| HD", "UK| SD", "4K") stays a category of its own.
+                if (k.Replace(" ", "").Length < 4) k = "\0" + c.Id;
+            }
+            else k = "\0" + c.Id;
             if (hidden.Contains(c.Id)) k += "\0hidden";
             if (locked.Contains(c.Id)) k += "\0locked";
             if (!byKey.TryGetValue(k, out var g)) { byKey[k] = g = new List<Category>(1); groups.Add(g); }
             g.Add(c);
+            groupOf.TryAdd(c.Id, g);
+        }
+        // Yours go in last, after the category they're merged into (and any it was merged with).
+        var mineIds = new HashSet<string>();
+        foreach (var (c, into) in mine)
+        {
+            if (groupOf.TryGetValue(into, out var g)) { g.Add(c); mineIds.Add(c.Id); }
+            else { var own = new List<Category> { c }; groups.Add(own); groupOf.TryAdd(c.Id, own); } // (can't happen: kept as it was)
         }
         if (groups.Count == d.LiveCategories.Count) return;
 
         var byCat = d.Channels.GroupBy(c => c.CategoryId ?? "").ToDictionary(g => g.Key, g => g.ToList());
+        _rawByCat = byCat;
         var placed = new HashSet<Channel>();
         var channels = new List<Channel>(d.Channels.Count);
         foreach (var g in groups)
@@ -397,6 +422,9 @@ public sealed class DataService
             var lots = new List<List<Channel>>();
             var lotOf = new Dictionary<string, List<Channel>>();
             foreach (var cat in g)
+            {
+                bool yours = mineIds.Contains(cat.Id);
+                int joined = 0, added = 0;
                 foreach (var ch in byCat.GetValueOrDefault(cat.Id) ?? new List<Channel>())
                 {
                     var key = g.Count > 1 ? ChannelMerger.Key(ch) : null;
@@ -405,9 +433,13 @@ public sealed class DataService
                         lot = new List<Channel>(2);
                         lots.Add(lot);
                         if (!string.IsNullOrEmpty(key)) lotOf[key] = lot;
+                        added++;
                     }
+                    else joined++;
                     lot.Add(ch);
                 }
+                if (yours) _manualStats[cat.Id] = (joined, added);
+            }
             foreach (var ch in lots.SelectMany(l => l))
             {
                 ch.CategoryId = first.Id;
@@ -700,6 +732,135 @@ public sealed class DataService
 
     /// <summary>Live TV categories merged into one (Merge matching categories): the one shown → every category in it.</summary>
     static Dictionary<string, List<string>> _mergedMembers = new();
+
+    // ------------------------------------------------------------------ merging a category into another yourself
+
+    /// <summary>The playlist's own Live TV categories, before any merging.</summary>
+    static List<Category> _rawLive = new();
+    /// <summary>Each of the playlist's Live TV categories' channels, when merging moved them (null: they're where they were).</summary>
+    static Dictionary<string, List<Channel>> _rawByCat;
+    /// <summary>Your merges: category → (channels that joined one they matched, channels added).</summary>
+    static Dictionary<string, (int Joined, int Added)> _manualStats = new();
+
+    /// <summary>
+    /// Where a category you've merged ends up – following a merge of the one it went into, too – or null: not merged,
+    /// or the category it went into is gone from the playlist, or the merges go round in a circle.
+    /// </summary>
+    static string ManualTarget(Dictionary<string, string> manual, HashSet<string> ids, string id)
+    {
+        if (manual == null || !manual.TryGetValue(id, out var t) || !ids.Contains(t)) return null;
+        var seen = new HashSet<string> { id };
+        while (seen.Add(t))
+        {
+            if (!manual.TryGetValue(t, out var next) || !ids.Contains(next)) return t;
+            t = next;
+        }
+        return null;
+    }
+
+    /// <summary>The playlist's own Live TV categories (before merging), for choosing one to merge.</summary>
+    public IReadOnlyList<Category> RawLiveCategories => _rawLive;
+
+    public string LiveCategoryName(string id) =>
+        _rawLive.FirstOrDefault(c => c.Id == id)?.Name ?? Catalog.LiveCategories.FirstOrDefault(c => c.Id == id)?.Name;
+
+    public record CategoryMerge(string From, string FromName, string Into, string IntoName, string Note);
+
+    /// <summary>Your merges, for Settings (ones whose categories are no longer in the playlist say so).</summary>
+    public List<CategoryMerge> CategoryMerges()
+    {
+        var p = Active;
+        if (p == null) return new();
+        return p.CategoryMerges.Select(kv =>
+        {
+            var from = LiveCategoryName(kv.Key);
+            var into = LiveCategoryName(kv.Value);
+            string note = from == null || into == null ? "not in this playlist now"
+                : _manualStats.TryGetValue(kv.Key, out var st) ? $"{st.Joined:N0} joined · {st.Added:N0} new"
+                : "not merged (one's locked)";
+            return new CategoryMerge(kv.Key, from ?? "Category " + kv.Key, kv.Value, into ?? "Category " + kv.Value, note);
+        }).OrderBy(m => m.FromName, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>The categories <paramref name="from"/> can be merged into: any but itself and ones merged into it.</summary>
+    public List<Category> MergeTargets(string from)
+    {
+        var manual = Active?.CategoryMerges;
+        var ids = new HashSet<string>(_rawLive.Select(c => c.Id));
+        return _rawLive.Where(c => c.Id != from && ManualTarget(manual, ids, c.Id) != from
+                                   && !(manual != null && Reaches(manual, ids, c.Id, from))).ToList();
+    }
+
+    /// <summary>Whether following your merges from <paramref name="id"/> passes through <paramref name="to"/>.</summary>
+    static bool Reaches(Dictionary<string, string> manual, HashSet<string> ids, string id, string to)
+    {
+        var seen = new HashSet<string> { id };
+        var t = id;
+        while (manual.TryGetValue(t, out var next) && ids.Contains(next) && seen.Add(next))
+        {
+            if (next == to) return true;
+            t = next;
+        }
+        return false;
+    }
+
+    /// <summary>What merging would do: channels that match one in <paramref name="into"/>'s category, and new ones.</summary>
+    public (int Joined, int Added) PreviewMerge(string from, string into)
+    {
+        var byCat = _rawByCat ?? Catalog.Channels.GroupBy(c => c.CategoryId ?? "").ToDictionary(g => g.Key, g => g.ToList());
+        // (The category as it shows: everything already merged into it.)
+        var shownAs = _mergedMembers.FirstOrDefault(kv => kv.Value.Contains(into)).Value ?? new List<string> { into };
+        var moving = new HashSet<string>(MembersOf("live", from).Where(id => id != into));
+        var keys = new HashSet<string>(shownAs.Where(id => !moving.Contains(id))
+            .SelectMany(id => byCat.GetValueOrDefault(id) ?? new List<Channel>())
+            .Select(ChannelMerger.Key).Where(k => !string.IsNullOrEmpty(k)));
+        int joined = 0, added = 0;
+        foreach (var ch in moving.SelectMany(id => byCat.GetValueOrDefault(id) ?? new List<Channel>()))
+        {
+            var k = ChannelMerger.Key(ch);
+            if (!string.IsNullOrEmpty(k) && keys.Contains(k)) joined++; else added++;
+        }
+        return (joined, added);
+    }
+
+    /// <summary>The "Merge a category" window's note on what merging <paramref name="from"/> into <paramref name="into"/> does.</summary>
+    public string MergePreviewText(string from, string into)
+    {
+        if (from == null) return "Choose the category to merge.";
+        if (into == null) return "Choose the category to merge it into.";
+        var fromName = LiveCategoryName(from) ?? "That category";
+        var intoName = LiveCategoryName(into) ?? "that category";
+        var locked = Parental.LockedSet("live");
+        if (locked.Contains(from) != locked.Contains(into))
+            return "One of these is locked (parental controls) and the other isn't, so they can't be merged.";
+        var (joined, added) = PreviewMerge(from, into);
+        string Ch(int n) => n == 1 ? "1 channel" : $"{n:N0} channels";
+        var parts = new List<string>();
+        if (joined > 0) parts.Add($"{Ch(joined)} match{(joined == 1 ? "es" : "")} one in {intoName} and become{(joined == 1 ? "s" : "")} extra sources for {(joined == 1 ? "it" : "them")}.");
+        if (added > 0) parts.Add($"{(added == 1 ? "1 new one is" : $"{added:N0} new ones are")} added at the end.");
+        if (joined == 0 && added == 0) parts.Add($"{fromName} has no channels right now.");
+        parts.Add($"{fromName} no longer shows on its own.");
+        return string.Join(" ", parts);
+    }
+
+    /// <summary>Whether <paramref name="from"/> can go into <paramref name="into"/> (not itself, no circle, both locked or neither).</summary>
+    public bool CanMerge(string from, string into) =>
+        from != null && into != null && from != into && MergeTargets(from).Any(c => c.Id == into)
+        && Parental.LockedSet("live").Contains(from) == Parental.LockedSet("live").Contains(into);
+
+    /// <summary>Merges a Live TV category into another (null: undoes it), then shows the playlist again.</summary>
+    public async Task SetCategoryMergeAsync(string from, string into)
+    {
+        var p = Active;
+        if (p == null || string.IsNullOrEmpty(from)) return;
+        if (into == null) p.CategoryMerges.Remove(from);
+        else
+            // (A category that shows merged with others – matching ones – goes in with all of them.)
+            foreach (var id in MembersOf("live", from).ToList())
+                if (id != into) p.CategoryMerges[id] = into;
+        SettingsStore.Save();
+        await LoadActiveAsync(); // (the saved copy again, merged the new way)
+    }
 
     /// <summary>
     /// The categories behind one on screen: itself, or – for a merged Live TV category – every category merged into

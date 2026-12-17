@@ -29,6 +29,8 @@ public class PlaylistConfig
     /// <summary>Which address is in use (0 = the main one); remembered between runs.</summary>
     public int ActiveServerIndex { get; set; }
     public List<string> HiddenCategories { get; set; } = new();
+    /// <summary>Live TV categories you've merged into another (category id → the id it goes into), kept across refreshes.</summary>
+    public Dictionary<string, string> CategoryMerges { get; set; } = new();
     public List<string> Favourites { get; set; } = new();
     /// <summary>Channel editor: your own names (channel id → name), kept across refreshes.</summary>
     public Dictionary<string, string> ChannelNames { get; set; } = new();
