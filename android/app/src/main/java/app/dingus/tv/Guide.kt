@@ -26,6 +26,42 @@ object Guide {
     private val smallRx = Regex("[\u1D00-\u1DBF\u02B0-\u02FF\u2070-\u209F]+")
     private val qualityRx = Regex("""\b(uhd|fhd|hd|sd|4k|hevc|h265|1080p|720p|50fps|backup|\+1)\b""")
 
+    // ---- Guide-id corrections ----
+    // A guide can publish overrides.json next to itself: playlist channels whose guide id should be replaced (e.g. a
+    // channel the playlist gives the same id as a different channel). Entry: name (playlist channel name), from (its
+    // playlist id, may be empty), to (the id in the guide).
+
+    /** name → (from, to). */
+    @Volatile var fixes: Map<String, Pair<String, String>> = emptyMap()
+
+    /** The guide id to use for [c]: the playlist's, unless a correction says otherwise. */
+    fun idOf(c: Channel): String? {
+        val f = fixes[c.name] ?: return c.epgId
+        return if (f.first.isEmpty() || f.first.equals(c.epgId ?: "", ignoreCase = true)) f.second else c.epgId
+    }
+
+    /** overrides.json in the guide's folder (web guides ending .xml/.gz only). */
+    fun correctionsUrl(guideUrl: String): String? {
+        val u = try { java.net.URI(guideUrl.trim()) } catch (_: Exception) { return null }
+        val scheme = u.scheme?.lowercase() ?: return null
+        if ((scheme != "http" && scheme != "https") || u.host == null) return null
+        val path = u.rawPath ?: return null
+        val last = path.substringAfterLast('/').lowercase()
+        if (!(last.endsWith(".xml") || last.endsWith(".xml.gz") || last.endsWith(".gz"))) return null
+        return "${u.scheme}://${u.rawAuthority}${path.substringBeforeLast('/')}/overrides.json"
+    }
+
+    fun readCorrections(json: String): Map<String, Pair<String, String>> {
+        val out = HashMap<String, Pair<String, String>>()
+        val a = try { org.json.JSONObject(json).optJSONArray("channels") } catch (_: Exception) { null } ?: return out
+        for (i in 0 until a.length()) {
+            val e = a.optJSONObject(i) ?: continue
+            val name = e.optString("name"); val dest = e.optString("to")
+            if (name.isNotEmpty() && dest.isNotEmpty()) out.putIfAbsent(name, Pair(e.optString("from"), dest))
+        }
+        return out
+    }
+
     fun parse(input: InputStream, channels: List<Channel>, hoursAhead: Int = 14, hoursBack: Int = 1): Parsed {
         val now = System.currentTimeMillis()
         val from = now - hoursBack * 60 * 60_000L
@@ -37,7 +73,7 @@ object Guide {
         val byId = HashMap<String, MutableList<Channel>>()
         val byName = HashMap<String, MutableList<Channel>>()
         for (c in channels) {
-            c.epgId?.lowercase()?.let { byId.getOrPut(it) { ArrayList() }.add(c) }
+            idOf(c)?.lowercase()?.let { byId.getOrPut(it) { ArrayList() }.add(c) }
             byName.getOrPut(norm(c.name)) { ArrayList() }.add(c)
         }
         // guide channel id (lower case) → the key its programmes are kept under
@@ -63,7 +99,7 @@ object Guide {
                         }
                         if (id.isEmpty()) { ev = p.next(); continue }
                         val matched = byId[id] ?: names.firstNotNullOfOrNull { n ->
-                            byName[norm(n)]?.filter { it.epgId == null || !byId.containsKey(it.epgId.lowercase()) }?.ifEmpty { null }
+                            byName[norm(n)]?.filter { val g = idOf(it); g == null || !byId.containsKey(g.lowercase()) }?.ifEmpty { null }
                         } ?: byName[norm(id)]
                         if (matched != null) {
                             keyOf[id] = id
