@@ -435,7 +435,10 @@ class LiveTv(private val a: Activity, private val video: PlayerView, private val
                 val c = list.getOrNull(index)
                 if (Vpn.status == Vpn.Status.ON && c != null && Players.blockedLike(error)) {
                     blockedAt = Vpn.connectedTo?.label ?: "this VPN location"
-                    Vpn.streamBlocked(Players.liveUrl(version ?: c))
+                    Vpn.streamBlocked(Players.liveUrl(version ?: c)) {
+                        // Other channels play here: it's just this one (no point trying other locations).
+                        handler.post { if (blockedAt != null) { blockedAt = null; showFailed(error) } }
+                    }
                     showVpnSearch()
                 } else Failover.vpnElsewhere()
             }

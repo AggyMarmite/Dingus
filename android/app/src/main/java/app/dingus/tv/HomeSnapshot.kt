@@ -16,7 +16,7 @@ object HomeSnapshot {
     // ------------------------------------------------------------------ saving
 
     private fun item(m: VodItem) = JSONObject().put("i", m.id).put("n", m.name).put("p", m.poster ?: "").put("c", m.categoryId)
-        .put("r", m.rating.toDouble()).put("y", m.year).put("e", m.ext).put("a", m.added)
+        .put("r", m.rating.toDouble()).put("y", m.year).put("e", m.ext).put("a", m.added).put("o", m.country)
 
     private fun channel(c: Channel) = JSONObject().put("i", c.id).put("n", c.name).put("u", c.number).put("l", c.logo ?: "")
 
@@ -48,7 +48,7 @@ object HomeSnapshot {
     // ------------------------------------------------------------------ reading
 
     private fun item(o: JSONObject) = VodItem(o.getString("i"), o.getString("n"), o.optString("p").ifEmpty { null }, o.optString("c"),
-        o.optDouble("r").toFloat(), o.optInt("y"), o.optString("e"), o.optLong("a"))
+        o.optDouble("r").toFloat(), o.optInt("y"), o.optString("e"), o.optLong("a"), country = o.optString("o"))
 
     private fun channel(o: JSONObject) = Channel(o.getString("i"), o.getString("n"), o.optInt("u"), "", o.optString("l").ifEmpty { null }, null, "")
 

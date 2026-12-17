@@ -354,7 +354,13 @@ object Store {
     /** Forget per-playlist caches (after switching playlist). */
     fun switched() { cachedHidden = null; favCache = null }
     fun isHidden(key: String) = hiddenCache().contains(key)
-    fun setHidden(key: String, on: Boolean) { hidden = if (on) hidden + key else hidden - key; cachedHidden = null; if (key.startsWith("live:")) Repo.hiddenChanged() }
+    fun setHidden(key: String, on: Boolean) {
+        // (A merged Live TV category: each of the playlist's categories in it.)
+        val keys = if (key.startsWith("live:")) Repo.mergedMembers(key.substringAfter(':')).map { "live:$it" }.toSet() + key else setOf(key)
+        hidden = if (on) hidden + keys else hidden - keys
+        cachedHidden = null
+        if (key.startsWith("live:")) Repo.hiddenChanged()
+    }
     @Volatile private var cachedHidden: Set<String>? = null
     private fun hiddenCache(): Set<String> = cachedHidden ?: hidden.also { cachedHidden = it }
 }

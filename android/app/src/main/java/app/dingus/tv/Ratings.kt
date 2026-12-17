@@ -34,14 +34,20 @@ object Ratings {
         } catch (_: Exception) {}
     }
 
+    /** Whether it's been looked up (found or not) – a lookup that failed isn't kept. */
+    fun knows(kind: String, item: VodItem): Boolean = synchronized(known) { load(); current(kind, item) && known.containsKey(key(kind, item)) }
+
+    /** A title that names its country ("The Office (US)") looked up before that counted is looked up again (once). */
+    private fun current(kind: String, item: VodItem) = item.country.isEmpty() || known.containsKey("c|" + key(kind, item))
+
     /** What's kept (no network). */
-    fun cached(kind: String, item: VodItem): Info? = synchronized(known) { load(); known[key(kind, item)] }
+    fun cached(kind: String, item: VodItem): Info? = synchronized(known) { load(); if (!current(kind, item)) null else known[key(kind, item)] }
 
     /** Looks the ratings up on TMDB if they aren't kept yet. */
     suspend fun find(kind: String, item: VodItem, tmdbId: String?): Info? = withContext(Dispatchers.IO) {
         if (!TitleLogos.enabled && BuildConfig.TMDB_KEY.isBlank()) return@withContext null
         val k = key(kind, item)
-        synchronized(known) { load(); if (known.containsKey(k)) return@withContext known[k] }
+        synchronized(known) { load(); if (known.containsKey(k) && current(kind, item)) return@withContext known[k] }
         val type = if (kind == Vod.MOVIES) "movie" else "tv"
         val info = try {
             val id = tmdbId?.takeIf { it.isNotBlank() && it != "0" } ?: TitleLogos.search(type, item)
@@ -50,7 +56,7 @@ object Ratings {
                 Info(age(o, type), o.optDouble("vote_average").toFloat(), o.optInt("vote_count"))
             }
         } catch (e: Exception) { return@withContext null } // (not remembered: tried again another time)
-        val copy = synchronized(known) { known[k] = info; HashMap(known) }
+        val copy = synchronized(known) { known[k] = info; if (item.country.isNotEmpty()) known["c|$k"] = null; HashMap(known) }
         try {
             val out = JSONObject()
             for ((kk, v) in copy) out.put(kk, v?.let { JSONObject().put("a", it.age ?: "").put("s", it.score.toDouble()).put("v", it.votes) } ?: JSONObject.NULL)
