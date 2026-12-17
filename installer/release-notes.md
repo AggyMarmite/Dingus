@@ -1,3 +1,8 @@
+## What's new in Dingus 0.15.58
+
+* Windows & Linux: merging a category now lists categories as you see them.
+* Bug fixes and other improvements.
+
 ## What's new in Dingus 0.15.57
 
 * Windows & Linux: merge a category into another yourself.
