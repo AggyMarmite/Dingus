@@ -61,6 +61,7 @@ public partial class SettingsView : UserControl, IPage
             HwToggle.IsChecked = S.HardwareDecoding;
             MergeToggle.IsChecked = S.MergeDuplicates;
             DividersToggle.IsChecked = S.RemoveDividers;
+            MergeCatsToggle.IsChecked = S.MergeCategories;
             StartGuideToggle.IsChecked = S.StartOnGuide;
             TimeshiftToggle.IsChecked = S.Timeshift;
             CheckChip(AudioLangChips, S.AudioLanguage ?? "");
@@ -598,6 +599,14 @@ public partial class SettingsView : UserControl, IPage
         if (_loading) return;
         S.StartOnGuide = StartGuideToggle.IsChecked == true;
         SettingsStore.Save();
+    }
+
+    async void MergeCats_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        S.MergeCategories = MergeCatsToggle.IsChecked == true;
+        SettingsStore.Save();
+        await DataService.Instance.LoadActiveAsync(); // the saved playlist again, with or without merging
     }
 
     async void Dividers_Changed(object sender, RoutedEventArgs e)

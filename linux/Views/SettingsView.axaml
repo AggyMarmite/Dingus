@@ -245,6 +245,12 @@
                                        Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
                     </CheckBox>
+                    <CheckBox x:Name="MergeCatsToggle" Classes="toggle" IsCheckedChanged="MergeCats_Changed" Margin="0,0,0,16">
+                        <StackPanel>
+                            <TextBlock Text="Merge matching categories" FontWeight="SemiBold"/>
+                            <TextBlock Text="e.g. “UK| GENERAL” and “UK| GENERAL HEVC” as one, in the first one's order, each channel beside its match" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </CheckBox>
                     <CheckBox x:Name="DividersToggle" Classes="toggle" IsCheckedChanged="Dividers_Changed" Margin="0,0,0,16">
                         <StackPanel>
                             <TextBlock Text="Remove divider channels" FontWeight="SemiBold"/>

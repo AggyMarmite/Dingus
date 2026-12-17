@@ -72,6 +72,8 @@ public class AppSettings
     public List<PlaylistConfig> Playlists { get; set; } = new();
     /// <summary>Leave out divider "channels" such as "##### UK #####" (Settings → Remove divider channels).</summary>
     public bool RemoveDividers { get; set; } = true;
+    /// <summary>Show "UK| GENERAL" and "UK| GENERAL HEVC" as one Live TV category (Settings → Merge matching categories).</summary>
+    public bool MergeCategories { get; set; } = true;
     /// <summary>Dingus's VPN: on, the location in use, and its settings (Settings → VPN).</summary>
     public bool VpnOn { get; set; }
     public string VpnLocation { get; set; }

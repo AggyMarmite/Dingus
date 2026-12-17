@@ -178,7 +178,7 @@ public sealed class DataService
 
         var cached = await Task.Run(() => Time("playlist: reading the saved copy", () => ReadCatalog(CatalogFile(p))));
         if (gen != _gen) return;
-        if (cached != null) { RemoveDividers(cached); Catalog = cached; }
+        if (cached != null) { RemoveDividers(cached); MergeCategories(cached); Catalog = cached; }
         Raise(CatalogChanged, "new playlist");
         Memory.CompactSoon();
         Raise(EpgChanged, "new guide");
@@ -263,6 +263,7 @@ public sealed class DataService
             {
                 await Task.Run(() => Time("playlist: saving a copy", () => WriteCatalog(file, data)));
                 RemoveDividers(data); // (on screen only: the saved copy keeps them, so the switch can bring them back)
+                MergeCategories(data);
                 Catalog = data;
                 Raise(CatalogChanged, "new playlist");
                 Memory.CompactSoon();
@@ -340,6 +341,70 @@ public sealed class DataService
         if (!SettingsStore.Current.RemoveDividers) return;
         int n = d.Channels.RemoveAll(c => IsDivider(c.Name));
         if (n > 0) Log.Info($"Left out {n} divider channel(s)");
+    }
+
+    static readonly System.Text.RegularExpressions.Regex CatQualityRx = new(
+        @"\b(?:hevc|h\.?265|x265|fhd|uhd|4k|hd|sd|50\s*fps|60\s*fps|raw|backup|b/u|vip|plus)\b|\+",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+    static readonly System.Text.RegularExpressions.Regex CatSpaceRx = new(@"[\s\-–:|/]+", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>"UK| GENERAL HEVC" → "uk general": categories that differ only by quality are the same category.</summary>
+    public static string CategoryKey(string name) => CatSpaceRx.Replace(CatQualityRx.Replace(name ?? "", " ").ToLowerInvariant(), " ").Trim();
+
+    /// <summary>
+    /// Settings → Merge matching categories (Live TV): "UK| GENERAL" and "UK| GENERAL HEVC" become one category with the
+    /// first one's name and place, in its own order, each channel from the others beside the channel it matches
+    /// ("Comedy Central FHD" next to "Comedy Central HEVC FHD"), so merged channels get both as sources; ones that match
+    /// nothing go at the end. On screen only – the saved playlist keeps them apart, so the switch can undo it.
+    /// </summary>
+    static void MergeCategories(CatalogData d)
+    {
+        if (!SettingsStore.Current.MergeCategories || d.LiveCategories.Count < 2) return;
+        var groups = new List<List<Category>>();
+        var byKey = new Dictionary<string, List<Category>>();
+        foreach (var c in d.LiveCategories)
+        {
+            var k = CategoryKey(c.Name);
+            if (k.Length == 0) k = "\0" + c.Id;
+            if (!byKey.TryGetValue(k, out var g)) { byKey[k] = g = new List<Category>(1); groups.Add(g); }
+            g.Add(c);
+        }
+        if (groups.Count == d.LiveCategories.Count) return;
+
+        var byCat = d.Channels.GroupBy(c => c.CategoryId ?? "").ToDictionary(g => g.Key, g => g.ToList());
+        var placed = new HashSet<Channel>();
+        var channels = new List<Channel>(d.Channels.Count);
+        foreach (var g in groups)
+        {
+            var first = g[0];
+            // Each channel joins the first with the same name, wherever that is, so every version sits together; the
+            // first category's order decides where each lot goes.
+            var lots = new List<List<Channel>>();
+            var lotOf = new Dictionary<string, List<Channel>>();
+            foreach (var cat in g)
+                foreach (var ch in byCat.GetValueOrDefault(cat.Id) ?? new List<Channel>())
+                {
+                    var key = g.Count > 1 ? ChannelMerger.Key(ch) : null;
+                    if (string.IsNullOrEmpty(key) || !lotOf.TryGetValue(key, out var lot))
+                    {
+                        lot = new List<Channel>(2);
+                        lots.Add(lot);
+                        if (!string.IsNullOrEmpty(key)) lotOf[key] = lot;
+                    }
+                    lot.Add(ch);
+                }
+            foreach (var ch in lots.SelectMany(l => l))
+            {
+                ch.CategoryId = first.Id;
+                channels.Add(ch);
+                placed.Add(ch);
+            }
+        }
+        channels.AddRange(d.Channels.Where(c => !placed.Contains(c))); // (channels in no listed category, as they were)
+        int merged = d.LiveCategories.Count - groups.Count;
+        d.Channels = channels;
+        d.LiveCategories = groups.Select(g => g[0]).ToList();
+        Log.Info($"Merged {merged} matching categor{(merged == 1 ? "y" : "ies")}");
     }
 
     /// <summary>Whether the playlist in use has backup server addresses.</summary>
