@@ -212,7 +212,8 @@ public sealed class DataService
         var channels = GuideChannels();
         var shift = S.EpgShiftMinutes;
         var overrides = new Dictionary<string, string>(p.EpgOverrides);
-            var epg = await Task.Run(() => EpgService.LoadOrParse(file, channels, shift, overrides));
+        EpgService.AddCorrections(file, channels, overrides);
+        var epg = await Task.Run(() => EpgService.LoadOrParse(file, channels, shift, overrides));
         if (gen != _gen) return;
         SetEpg(epg);
         Raise(EpgChanged, "new guide");
@@ -429,12 +430,14 @@ public sealed class DataService
         try
         {
             await EpgService.DownloadAllAsync(urls, EpgFile(p), ct);
+            await EpgService.DownloadCorrectionsAsync(urls, EpgFile(p), ct);
             if (gen != _gen) return;
             SetBusy(true, "Matching TV guide…");
             var channels = GuideChannels();
             var shift = S.EpgShiftMinutes;
             var file = EpgFile(p);
             var overrides = new Dictionary<string, string>(p.EpgOverrides);
+            EpgService.AddCorrections(file, channels, overrides);
             var epg = await Task.Run(() => EpgService.LoadOrParse(file, channels, shift, overrides));
             if (gen != _gen) return;
             SetEpg(epg);
