@@ -144,19 +144,31 @@ public static partial class Vpn
     /// <summary>Turns the VPN on with the chosen location (or the first). Returns a problem to show, or null.</summary>
     public static async Task<string> TurnOnAsync(Location pick = null)
     {
-        if (Backend.Problem is { } problem) return problem;
+        // Can't start: it's off, and the switch in Settings says so (it stayed on while the status said Off).
+        if (Backend.Problem is { } problem) { NotOn(); return problem; }
         var all = Locations();
-        if (all.Count == 0) return "Add your VPN company's WireGuard config files first.";
+        if (all.Count == 0) { NotOn(); return "Add your VPN company's WireGuard config files first."; }
         var loc = pick ?? all.FirstOrDefault(l => l.Name == S.VpnLocation) ?? all[0];
         S.VpnOn = true;
         S.VpnLocation = loc.Name;
         SettingsStore.Save();
-        if (!await Backend.PrepareAsync()) { S.VpnOn = false; SettingsStore.Save(); Set(State.Off); return Backend.Problem ?? "The VPN couldn't be set up – permission wasn't given."; }
+        if (!await Backend.PrepareAsync()) { NotOn(); return Backend.Problem ?? "The VPN couldn't be set up – permission wasn't given."; }
         _searchCts?.Cancel();
         var (ok, why) = await ConnectAsync(loc, checkPlaylist: true, CancellationToken.None);
         if (ok) return null;
         if (S.VpnAutoFind) { StartSearch(loc); return null; }
+        // Didn't work and it isn't to look for another: off again, rather than on in name only.
+        try { await Backend.DownAsync(); } catch (Exception ex) { Log.Error(ex); }
+        Current = null;
+        NotOn();
         return why;
+    }
+
+    static void NotOn()
+    {
+        S.VpnOn = false;
+        SettingsStore.Save();
+        Set(State.Off);
     }
 
     public static async Task TurnOffAsync()

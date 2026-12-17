@@ -13,6 +13,25 @@ public static class NativeWindow
     static readonly IntPtr HWND_NOTOPMOST = new(-2);
     const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10;
 
+    static readonly IntPtr HWND_TOPMOST = new(-1);
+    const uint SWP_NOZORDER = 0x4, SWP_FRAMECHANGED = 0x20;
+
+    /// <summary>
+    /// Moves and sizes the window to these screen pixels in one step (one resize instead of four – setting Left, Top,
+    /// Width and Height separately makes the picture jump through each in turn), optionally on top of everything.
+    /// </summary>
+    public static bool Place(Window w, System.Drawing.Rectangle px, bool topmost)
+    {
+        try
+        {
+            var hwnd = new WindowInteropHelper(w).Handle;
+            if (hwnd == IntPtr.Zero) return false;
+            return SetWindowPos(hwnd, topmost ? HWND_TOPMOST : IntPtr.Zero, px.Left, px.Top, px.Width, px.Height,
+                SWP_FRAMECHANGED | (topmost ? 0 : SWP_NOZORDER));
+        }
+        catch { return false; }
+    }
+
     /// <summary>True when Windows has this window "always on top" (whatever WPF's own Topmost says).</summary>
     public static bool IsTopmost(Window w)
     {

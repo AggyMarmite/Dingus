@@ -178,7 +178,7 @@ public sealed class DataService
 
         var cached = await Task.Run(() => Time("playlist: reading the saved copy", () => ReadCatalog(CatalogFile(p))));
         if (gen != _gen) return;
-        if (cached != null) Catalog = cached;
+        if (cached != null) { RemoveDividers(cached); Catalog = cached; }
         Raise(CatalogChanged, "new playlist");
         Memory.CompactSoon();
         Raise(EpgChanged, "new guide");
@@ -241,6 +241,7 @@ public sealed class DataService
         {
             var data = await Failover.LoadAsync(p, () => p.Type == PlaylistType.Xtream ? FetchXtreamAsync(p, ct) : FetchM3uAsync(p, ct), ct);
             if (gen != _gen) return;
+            RemoveDividers(data);
             var file = CatalogFile(p);
             bool showingSaved = Catalog.Channels.Count + Catalog.Movies.Count + Catalog.Series.Count > 0;
             // Same as the copy on screen (the usual case when Dingus opens)? Then nothing needs rebuilding – only the
@@ -322,6 +323,19 @@ public sealed class DataService
         if (!_refreshFailed) return;
         _vpnRetry.Stop();
         _vpnRetry.Start(); // (on the UI thread, a moment after the switch)
+    }
+
+    static readonly System.Text.RegularExpressions.Regex DividerRx = new(@"#{3,}|={3,}|\*{3,}|~{3,}|▬{2,}|━{2,}|—{3,}|-{5,}|_{4,}|•{3,}|★{3,}",
+        System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>"##### Locals #####", "===== SPORT =====" or a name with no letters or numbers: a divider, not a channel.</summary>
+    public static bool IsDivider(string name) => string.IsNullOrWhiteSpace(name) || DividerRx.IsMatch(name) || !name.Any(char.IsLetterOrDigit);
+
+    /// <summary>Leaves out the divider "channels" some providers put between groups – anywhere in a category, as on the Fire TV.</summary>
+    static void RemoveDividers(CatalogData d)
+    {
+        int n = d.Channels.RemoveAll(c => IsDivider(c.Name));
+        if (n > 0) Log.Info($"Left out {n} divider channel(s)");
     }
 
     /// <summary>Whether the playlist in use has backup server addresses.</summary>

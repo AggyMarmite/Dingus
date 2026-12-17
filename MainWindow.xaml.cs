@@ -1306,7 +1306,9 @@ public partial class MainWindow : Window
         Video.Margin = new Thickness(0);
         Video.Width = double.NaN;
         Video.Height = double.NaN;
-        Shell.Visibility = Visibility.Hidden;
+        // Collapsed, not just hidden: a hidden page is still measured and laid out on every resize, which made going
+        // full screen stutter (the guide, Home's rows and their pictures re-laid out at each step).
+        Shell.Visibility = Visibility.Collapsed;
         PreviewHint.Visibility = Visibility.Collapsed;
     }
 
@@ -1400,7 +1402,12 @@ public partial class MainWindow : Window
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
             WindowState = WindowState.Normal;
-            Left = m.Left; Top = m.Top; Width = m.Width; Height = m.Height;
+            // The whole monitor in one move (falls back to setting each side if that can't be done).
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            if (!NativeWindow.Place(this, System.Windows.Forms.Screen.FromHandle(hwnd).Bounds, topmost: true))
+            {
+                Left = m.Left; Top = m.Top; Width = m.Width; Height = m.Height;
+            }
             Topmost = true;
             _streamingFullscreen = true;
         }
@@ -1426,8 +1433,15 @@ public partial class MainWindow : Window
             }
             else if (!_normalBounds.IsEmpty)
             {
-                Left = _normalBounds.Left; Top = _normalBounds.Top;
-                Width = _normalBounds.Width; Height = _normalBounds.Height;
+                // Back to its normal size in one move, not four.
+                var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
+                var px = new System.Drawing.Rectangle((int)Math.Round(_normalBounds.Left * dpi.DpiScaleX), (int)Math.Round(_normalBounds.Top * dpi.DpiScaleY),
+                    (int)Math.Round(_normalBounds.Width * dpi.DpiScaleX), (int)Math.Round(_normalBounds.Height * dpi.DpiScaleY));
+                if (!NativeWindow.Place(this, px, topmost: false))
+                {
+                    Left = _normalBounds.Left; Top = _normalBounds.Top;
+                    Width = _normalBounds.Width; Height = _normalBounds.Height;
+                }
             }
             NativeWindow.ApplyDarkTitleBar(this);
         }
