@@ -63,15 +63,56 @@ public static class SettingsStore
     static readonly JsonSerializerOptions Opts = new() { WriteIndented = true };
     public static AppSettings Current { get; private set; } = new();
 
+    static readonly object Gate = new();
+
+    /// <summary>The settings file was damaged at start-up, so the copy from the save before was used.</summary>
+    public static bool Recovered { get; private set; }
+
     public static void Load()
     {
-        try
+        try { Directory.CreateDirectory(AppPaths.Root); } catch (Exception ex) { Log.Error(ex); }
+        (Current, Recovered) = Read(AppPaths.SettingsFile);
+    }
+
+    /// <summary>
+    /// Reads the settings; if the file is damaged (a crash or power cut while it was being written), the copy kept from
+    /// the save before. The damaged one is put aside as ".damaged", never written over.
+    /// </summary>
+    internal static (AppSettings Settings, bool Recovered) Read(string file)
+    {
+        static AppSettings Parse(string f)
         {
-            Directory.CreateDirectory(AppPaths.Root);
-            if (File.Exists(AppPaths.SettingsFile))
-                Current = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(AppPaths.SettingsFile), Opts) ?? new();
+            if (!File.Exists(f)) return null;
+            try { return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(f), Opts); }
+            catch (Exception ex) { Log.Error(ex); return null; }
         }
-        catch (Exception ex) { Log.Error(ex); Current = new(); }
+        var s = Parse(file);
+        if (s != null) return (s, false);
+        var copy = Parse(file + ".bak");
+        if (File.Exists(file)) try { File.Move(file, file + ".damaged", true); } catch (Exception ex) { Log.Error(ex); }
+        if (copy != null) Log.Info("The settings file couldn't be read: using the copy from the save before.");
+        return (copy ?? new(), copy != null);
+    }
+
+    /// <summary>Writes the settings in one step, keeping the file they replace as ".bak".</summary>
+    internal static void Write(string file, AppSettings s)
+    {
+        var json = JsonSerializer.SerializeToUtf8Bytes(s, Opts);
+        lock (Gate)
+        {
+            var tmp = file + ".tmp";
+            using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                fs.Write(json);
+                fs.Flush(true); // really on the disk before it takes the old one's place
+            }
+            if (File.Exists(file))
+            {
+                try { File.Replace(tmp, file, file + ".bak", true); return; }
+                catch (Exception ex) { Log.Error(ex); }
+            }
+            if (File.Exists(tmp)) File.Move(tmp, file, true);
+        }
     }
 
     /// <summary>Swaps in different settings (backup restore) and saves them.</summary>
@@ -86,9 +127,7 @@ public static class SettingsStore
         try
         {
             Directory.CreateDirectory(AppPaths.Root);
-            var tmp = AppPaths.SettingsFile + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(Current, Opts));
-            File.Move(tmp, AppPaths.SettingsFile, true);
+            Write(AppPaths.SettingsFile, Current);
         }
         catch (Exception ex) { Log.Error(ex); }
     }
@@ -107,13 +146,58 @@ public static class Http
             ConnectTimeout = TimeSpan.FromSeconds(15),
             MaxConnectionsPerServer = 8,
         };
-        var c = new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(15) };
+        var c = new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(5) }; // (until it starts answering – see BodyAsync for after that)
         #if LINUX
         c.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (X11; Linux x86_64) Dingus/0.8");
 #else
         c.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Dingus/0.2");
 #endif
         return c;
+    }
+
+    /// <summary>How long a download may go without receiving anything before it counts as lost.</summary>
+    static readonly TimeSpan Quiet = TimeSpan.FromSeconds(90);
+
+    /// <summary>
+    /// The body of an answer, for reading as it arrives. A connection that goes silent part-way (the VPN switched, the
+    /// Wi-Fi dropped) fails after a minute and a half instead of waiting for ever, which kept every later update from starting.
+    /// </summary>
+    public static async Task<Stream> BodyAsync(HttpResponseMessage resp, CancellationToken ct, TimeSpan? quiet = null) =>
+        new StallStream(await resp.Content.ReadAsStreamAsync(ct), quiet ?? Quiet, ct);
+
+    sealed class StallStream : Stream
+    {
+        readonly Stream _s;
+        readonly TimeSpan _quiet;
+        readonly CancellationToken _ct;
+        readonly CancellationTokenSource _wait;
+        public StallStream(Stream s, TimeSpan quiet, CancellationToken ct)
+        {
+            _s = s; _quiet = quiet; _ct = ct;
+            _wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default)
+        {
+            ct.ThrowIfCancellationRequested();
+            _wait.CancelAfter(_quiet);
+            try { return await _s.ReadAsync(buffer, _wait.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException) when (!_ct.IsCancellationRequested) { throw new IOException("the server stopped sending part-way"); }
+            finally { _wait.CancelAfter(Timeout.InfiniteTimeSpan); }
+        }
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken ct) => ReadAsync(buffer.AsMemory(offset, count), ct).AsTask();
+        public override int Read(byte[] buffer, int offset, int count) => ReadAsync(buffer.AsMemory(offset, count)).AsTask().GetAwaiter().GetResult();
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        protected override void Dispose(bool disposing) { if (disposing) { _s.Dispose(); _wait.Dispose(); } base.Dispose(disposing); }
     }
 
     public static string Friendly(Exception ex) => ex switch

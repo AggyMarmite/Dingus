@@ -67,8 +67,8 @@ public static class DownloadService
     /// <summary>Raised (off the window's thread) when a download is added, changes state or makes progress.</summary>
     public static event Action Changed;
 
-    /// <summary>Set by the main window: true while you're watching something from your playlist (it uses a connection).</summary>
-    public static Func<bool> WatchingPlaylist { get; set; } = () => false;
+    /// <summary>Set by the main window: how many streams from your playlist you're watching (more than one in Multi-view) – each uses a connection.</summary>
+    public static Func<int> WatchingPlaylist { get; set; } = () => 0;
 
     static HttpClient MakeClient()
     {
@@ -300,7 +300,7 @@ public static class DownloadService
         var d = _running;
         if (d?.PlaylistId == null || d.Status != DownloadStatus.Downloading) return;
         // Recordings running (this one included, when it's for a recording), what you're watching, and the download.
-        int used = RecordingService.ActiveCount + (forRecording ? (WatchingPlaylist() ? 1 : 0) : 1) + 1;
+        int used = RecordingService.ActiveCount + (forRecording ? WatchingPlaylist() : Math.Max(1, WatchingPlaylist())) + 1;
         if (used <= max) return;
         _holdUntilUtc = DateTime.UtcNow.AddSeconds(8); // until the player has said what it's playing
         d.Status = DownloadStatus.Waiting;
@@ -317,10 +317,11 @@ public static class DownloadService
     static string ConnectionLimitReason(Download d)
     {
         if (d.PlaylistId == null) return null;
+        if (Vpn.HoldStreams) return "Waiting for the VPN – streams are set to stop without it."; // the kill switch covers downloads too
         int max = RecordingService.MaxConnections;
         if (max <= 0) return null;
         if (DateTime.UtcNow < _holdUntilUtc) return Reason(max);
-        int used = RecordingService.ActiveCount + (WatchingPlaylist() ? 1 : 0) + 1;
+        int used = RecordingService.ActiveCount + WatchingPlaylist() + 1;
         return used > max ? Reason(max) : null;
     }
 

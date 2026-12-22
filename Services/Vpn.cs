@@ -164,6 +164,7 @@ public static partial class Vpn
     /// <summary>Turns the VPN on with the chosen location (or the first). Returns a problem to show, or null.</summary>
     public static async Task<string> TurnOnAsync(Location pick = null)
     {
+        DidNotStart = false;
         // Can't start: it's off, and the switch in Settings says so (it stayed on while the status said Off).
         if (Backend.Problem is { } problem) { NotOn(); return problem; }
         var all = Locations();
@@ -184,8 +185,12 @@ public static partial class Vpn
         return why;
     }
 
+    /// <summary>The last try at turning it on didn't work, so it's off (not because you switched it off).</summary>
+    public static bool DidNotStart { get; private set; }
+
     static void NotOn()
     {
+        DidNotStart = true;
         S.VpnOn = false;
         SettingsStore.Save();
         Set(State.Off);
@@ -193,6 +198,7 @@ public static partial class Vpn
 
     public static async Task TurnOffAsync()
     {
+        DidNotStart = false;
         _searchCts?.Cancel();
         S.VpnOn = false;
         SettingsStore.Save();
@@ -333,7 +339,12 @@ public static partial class Vpn
         bool up;
         try { up = await Backend.IsUpAsync() && await AnswersAsync("https://connectivitycheck.gstatic.com/generate_204", 6, CancellationToken.None); }
         catch { up = false; }
-        if (up) { if (Status != State.On) Set(State.On); _drops = 0; return; }
+        if (up)
+        {
+            _drops = 0;
+            if (Status != State.On) { Set(State.On); Switched?.Invoke(); } // back by itself: streams that were held start again
+            return;
+        }
         if (DateTime.UtcNow < _nextTryUtc) { if (Status != State.Dropped) Set(State.Dropped); return; }
         int[] waits = { 0, 3, 10, 30, 60, 120 };
         _nextTryUtc = DateTime.UtcNow.AddSeconds(waits[Math.Min(_drops, waits.Length - 1)]);

@@ -163,7 +163,7 @@ public static class EpgService
         using (var resp = await Http.Client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct))
         {
             resp.EnsureSuccessStatusCode();
-            await using var src = await resp.Content.ReadAsStreamAsync(ct);
+            await using var src = await Http.BodyAsync(resp, ct);
             await using var fs = File.Create(tmp);
             await src.CopyToAsync(fs, ct);
         }
@@ -200,7 +200,8 @@ public static class EpgService
         return Task.Run(() => DataService.TimeAsync("guide: downloading", async () =>
         {
             var parts = new List<string>();
-            var partOf = new List<int>(); // which source each downloaded part is
+            var partOf = new List<int>(); // which source each part is
+            var failed = new HashSet<int>();
             Exception first = null;
             try
             {
@@ -208,17 +209,68 @@ public static class EpgService
                 {
                     var part = dest + ".src" + i;
                     try { await DownloadCoreAsync(urls[i], part, ct); parts.Add(part); partOf.Add(i); }
-                    catch (Exception ex) when (!ct.IsCancellationRequested) { Log.Error(ex); first ??= ex; }
+                    catch (Exception ex) when (!ct.IsCancellationRequested)
+                    {
+                        Log.Error(ex); first ??= ex;
+                        failed.Add(i);
+                        // Its listings from last time stand in, so its channels don't go blank until it's back.
+                        try { if (FromLastTime(dest, urls[i], part)) { parts.Add(part); partOf.Add(i); } }
+                        catch (Exception ex2) { Log.Error(ex2); try { File.Delete(part); } catch { } }
+                    }
                 }
-                if (parts.Count == 0) throw first ?? new InvalidOperationException("no guide could be downloaded");
+                if (failed.Count == urls.Count) throw first ?? new InvalidOperationException("no guide could be downloaded");
                 Dictionary<string, int> owner = null;
                 if (parts.Count == 1) File.Move(parts[0], dest, true);
                 else owner = Merge(parts, dest);
-                WriteSources(dest, urls, partOf, owner);
+                WriteSources(dest, urls, partOf, owner, failed);
             }
             finally { foreach (var p in parts) try { File.Delete(p); } catch { } }
             return 0;
         }), ct);
+    }
+
+    /// <summary>
+    /// Copies the listings that came from <paramref name="url"/> last time out of the combined guide into
+    /// <paramref name="part"/>. False when there are none (it's a new source, or it has never worked).
+    /// </summary>
+    internal static bool FromLastTime(string dest, string url, string part)
+    {
+        if (!File.Exists(dest) || !File.Exists(dest + ".sources")) return false;
+        var urls = File.ReadAllLines(dest + ".sources").Where(l => l.Length > 0).ToList();
+        int idx = urls.FindIndex(u => u.TrimStart('!') == url);
+        if (idx < 0) return false;
+        HashSet<string> mine = null; // null: the whole file is this source's
+        if (File.Exists(dest + ".owners"))
+        {
+            mine = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var l in File.ReadLines(dest + ".owners"))
+            {
+                int t = l.LastIndexOf('\t');
+                if (t > 0 && int.TryParse(l[(t + 1)..], out var n) && n == idx) mine.Add(l[..t]);
+            }
+            if (mine.Count == 0) return false;
+        }
+        else if (urls.FindIndex(u => !u.StartsWith('!')) != idx) return false;
+        using var s = OpenGuide(dest);
+        using var r = XmlReader.Create(s, ReadSettings);
+        using var outFs = File.Create(part);
+        using var w = XmlWriter.Create(outFs, new XmlWriterSettings { Indent = false, CheckCharacters = false });
+        w.WriteStartDocument();
+        w.WriteStartElement("tv");
+        r.MoveToContent();
+        while (!r.EOF)
+        {
+            if (r.NodeType == XmlNodeType.Element && r.LocalName is ("channel" or "programme"))
+            {
+                var id = r.GetAttribute(r.LocalName == "channel" ? "id" : "channel");
+                if (id == null || (mine != null && !mine.Contains(id))) r.Skip(); else XNode.ReadFrom(r).WriteTo(w);
+                continue;
+            }
+            r.Read();
+        }
+        w.WriteEndElement();
+        w.WriteEndDocument();
+        return true;
     }
 
     static Stream OpenGuide(string path)
@@ -292,11 +344,11 @@ public static class EpgService
     /// each source gives listings to ("dest.sources": one line per source – its address, or "!" first if it didn't
     /// download; "dest.owners": guide channel id and source number, when there was more than one).
     /// </summary>
-    static void WriteSources(string dest, IReadOnlyList<string> urls, List<int> partOf, Dictionary<string, int> owner)
+    static void WriteSources(string dest, IReadOnlyList<string> urls, List<int> partOf, Dictionary<string, int> owner, HashSet<int> failed = null)
     {
         try
         {
-            File.WriteAllLines(dest + ".sources", urls.Select((u, i) => (partOf == null || partOf.Contains(i) ? "" : "!") + u));
+            File.WriteAllLines(dest + ".sources", urls.Select((u, i) => (failed?.Contains(i) == true ? "!" : "") + u));
             if (owner == null) { File.Delete(dest + ".owners"); return; }
             using var w = new StreamWriter(dest + ".owners");
             foreach (var kv in owner) w.WriteLine($"{kv.Key}\t{partOf[kv.Value]}");

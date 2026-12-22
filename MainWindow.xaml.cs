@@ -109,7 +109,7 @@ public partial class MainWindow : Window
         ReminderService.Start();
         RecordingService.Start();
         // A download from your playlist waits while you watch something from it, if your plan only allows so many connections.
-        DownloadService.WatchingPlaylist = () => _currentUrl is { } u && !u.StartsWith("file:");
+        DownloadService.WatchingPlaylist = () => (_currentUrl is { } u && !u.StartsWith("file:") ? 1 : 0) + MultiViewWindow.PlayingCount;
         DownloadService.Start();
         Titles.RemoveRetiredFiles();
         Parental.Changed += UpdateLockButton;
@@ -256,6 +256,7 @@ public partial class MainWindow : Window
         // starting a second load here used to throw the first one's results away.
         if (SettingsStore.Current.Playlists.Count > 0 && !DataService.Instance.HasStartedLoading)
         {
+            if (SettingsStore.Recovered) ShowToast("Your settings file was damaged, so Dingus is using the copy from just before.");
             await DataService.Instance.LoadActiveAsync(refreshNow: true);
             // Normally the loading screen closes when the playlist download finishes; this covers the
             // case where nothing needed downloading (auto refresh off).
@@ -2196,7 +2197,7 @@ public partial class MainWindow : Window
         _streamClosed = false;
         if (_currentUrl == null || _svc == null) return;
         _reconnects = 0;
-        Reconnect();
+        ResumeStream();
     }
 
 
@@ -2236,10 +2237,31 @@ public partial class MainWindow : Window
         return true;
     }
 
+    /// <summary>
+    /// Opens the stream again after Dingus (or the VPN) closed it: nothing was wrong with it, so a merged channel stays on
+    /// the source you were watching instead of moving on to the next one.
+    /// </summary>
+    async void ResumeStream()
+    {
+        if (!CanSwitchSource) { Reconnect(); return; }
+        var url = _currentUrl;
+        if (url == null || _svc == null || _backupBusy || _waitingForSlot || _waitingForVpn) return;
+        if (HoldForVpn(url)) return;
+        // Signs in again first: after a network or VPN change the provider often refuses streams until it has.
+        _backupBusy = _reconnecting = true;
+        SetBuffering("Reconnecting…");
+        try { await DataService.Instance.SignInNowAsync(); }
+        finally { _backupBusy = false; }
+        if (_currentUrl != url || _streamClosed) return; // you changed channel, or closed it again, meanwhile
+        _reconnecting = false;
+        PlayVariant();
+    }
+
     async void Reconnect()
     {
         var url = _currentUrl;
         if (url == null || _svc == null || _backupBusy || _waitingForSlot || _waitingForVpn) return;
+        if (HoldForVpn(url)) return; // (kill switch: it isn't the source's fault – carries on by itself once the VPN's connected)
 
         // Merged channel: move on to the next version straight away instead of hammering this one.
         if (_nowLive && _variantIdx + 1 < _variants.Count) // (straight to the next version: no retrying one that's stuck)
@@ -2818,11 +2840,20 @@ public partial class MainWindow : Window
         _lastVpnNote = Vpn.Note;
         if (_waitingForVpn && _currentUrl != null) SetBuffering("Finding a VPN location that works with your playlist…\n" + Vpn.Note);
         // Kill switch: nothing plays outside the VPN.
-        if (Vpn.HoldStreams && _currentUrl != null && !_currentUrl.StartsWith("file:") && Vpn.Status is Vpn.State.Off or Vpn.State.Dropped)
+        if (Vpn.HoldStreams && _currentUrl != null && !_currentUrl.StartsWith("file:") && !_waitingForVpn)
         {
             _svc?.Stop();
             SetBuffering("Waiting for the VPN – nothing plays outside it (Settings → VPN)");
             _waitingForVpn = true;
+        }
+        // It couldn't be turned on: say so, rather than wait for ever for a VPN that's off.
+        if (_waitingForVpn && Vpn.DidNotStart && !s.VpnOn)
+        {
+            _waitingForVpn = _reconnecting = false;
+            _svc?.Stop();
+            _currentUrl = null;
+            _healthTimer.Stop();
+            SetBuffering("The VPN didn't connect, so this was stopped");
         }
     }
 
@@ -2853,7 +2884,7 @@ public partial class MainWindow : Window
             _reconnecting = false;
             _reconnects = 0;
             _slotWaited = false;
-            Reconnect();
+            if (!_streamClosed) ResumeStream(); // (minimised: it opens when you come back)
         }
     }
 

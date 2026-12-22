@@ -211,6 +211,7 @@ public static class SelfTest
             await TestServer.CheckDownloadsAsync(Note, Error);
             // Backup server addresses: the main server down, the playlist loads from a backup.
             await TestServer.CheckFailoverAsync(Note, Error);
+            await ReviewChecks.RunAsync(Note, Error);
             main.OpenDownloads();
             await Idle(2000);
             Snap(main.SelfTestRoot, "23-downloads");

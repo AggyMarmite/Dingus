@@ -54,6 +54,7 @@ public sealed class PlayerService
 
     public PlayerService()
     {
+        TimeshiftSession.Hold = () => Vpn.HoldStreams;
         // Software decoding keeps a set of frames per decoder thread – at 4K that's ~25 MB per frame,
         // so "one thread per CPU core" can cost well over a gigabyte. A few threads decode 4K fine.
         int threads = Math.Clamp(Environment.ProcessorCount / 2, 2, 6);
@@ -154,7 +155,7 @@ public sealed class PlayerService
         var opts = new[] { $":network-caching={cache}", ":adaptive-maxbuffer=12000" }.Concat(SoundOptions()).Concat(PictureOptions(_pic)).ToArray();
         Enqueue(() =>
         {
-            if (gen != _gen) return;
+            if (gen != _gen || Vpn.HoldStreams) return;
             long audio = Player.AudioDelay, spu = Player.SpuDelay;
             EndTimeshift();
             Player.EnableHardwareDecoding = HardwareFor(_pic);
@@ -379,6 +380,7 @@ public sealed class PlayerService
                     opts = LiveOptions(local: true).ToList();
                 }
             }
+            if (!uri.IsFile && Vpn.HoldStreams) return; // the VPN dropped while this was starting: the kill switch holds it
             GpuDecoding = null;
             _playingSince = DateTime.MaxValue;
             Player.EnableHardwareDecoding = HardwareFor(_pic);

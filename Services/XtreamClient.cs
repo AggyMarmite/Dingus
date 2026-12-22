@@ -5,6 +5,12 @@ using Dingus.Models;
 
 namespace Dingus.Services;
 
+/// <summary>The server answered, but not with a list (nothing at all, or an error page).</summary>
+public sealed class NotAListException : InvalidOperationException
+{
+    public NotAListException() : base("the server didn't send the whole list") { }
+}
+
 public class XtreamClient
 {
     static readonly Regex YearRx = new(@"(19|20)\d{2}", RegexOptions.Compiled);
@@ -64,7 +70,7 @@ public class XtreamClient
         if (code == 401 || code == 403)
             throw new InvalidOperationException($"The server rejected the login (HTTP {code}). Check your username and password.");
         resp.EnsureSuccessStatusCode();
-        await using var s = await resp.Content.ReadAsStreamAsync(ct);
+        await using var s = await Http.BodyAsync(resp, ct);
         return await JsonDocument.ParseAsync(s, new JsonDocumentOptions { AllowTrailingCommas = true }, ct);
     }
 
@@ -85,7 +91,7 @@ public class XtreamClient
         if (code == 401 || code == 403)
             throw new InvalidOperationException($"The server rejected the login (HTTP {code}). Check your username and password.");
         resp.EnsureSuccessStatusCode();
-        await using var raw = await resp.Content.ReadAsStreamAsync(ct);
+        await using var raw = await Http.BodyAsync(resp, ct);
 
         // Peek at the first real character: '[' = a normal list we can stream; anything else
         // (an object keyed by id, which a few panels send) is read the ordinary way.
@@ -101,7 +107,7 @@ public class XtreamClient
             first = c;
             break;
         }
-        if (first < 0) return list; // empty body = nothing in this section
+        if (first < 0) throw new NotAListException(); // (nothing at all: the caller decides whether that's an empty section)
         head.Position = 0;
         using var stream = new PrefixedStream(head, raw);
 
@@ -127,7 +133,12 @@ public class XtreamClient
                 }
             }
         }
-        catch (JsonException ex) when (list.Count == 0) { Log.Error(ex); } // not JSON = nothing in this section
+        catch (JsonException ex)
+        {
+            Log.Error(ex);
+            // Not a list at all – or one cut off part-way, which is never taken as the whole list.
+            throw list.Count == 0 ? new NotAListException() : new InvalidOperationException("the server's list was cut off part-way");
+        }
         list.TrimExcess();
         return list;
     }

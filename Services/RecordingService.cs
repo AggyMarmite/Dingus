@@ -188,7 +188,9 @@ public static class RecordingService
         {
             List<Recording> copy;
             lock (_items) copy = _items.ToList();
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(copy, Opts));
+            var tmp = FilePath + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(copy, Opts));
+            File.Move(tmp, FilePath, true);
         }
         catch (Exception ex) { Log.Error(ex); }
     }
@@ -203,7 +205,7 @@ public static class RecordingService
             due = _items.Where(r => r.IsUpcoming && r.RecordFrom <= now && r.RecordUntil > now && r.PlaylistId == activeId).ToList();
             missed = _items.Where(r => r.IsUpcoming && r.RecordUntil <= now).ToList();
         }
-        foreach (var r in missed) { r.Status = RecordingStatus.Missed; r.Error = "Dingus wasn't open at the time."; }
+        foreach (var r in missed) { r.Status = RecordingStatus.Missed; r.Error ??= "Dingus wasn't open at the time."; }
         foreach (var r in due) Begin(r);
         if (missed.Count > 0) { Save(); Changed?.Invoke(); }
         KeepAwake.SetRecording(ActiveCount > 0);
@@ -214,6 +216,9 @@ public static class RecordingService
     static void Begin(Recording r)
     {
         var ds = DataService.Instance;
+        // Dingus has only just opened (or the playlist's being swapped): stays scheduled, and starts as soon as the
+        // channels are in – it's looked at again every few seconds.
+        if (!ds.CatalogReady) { r.Error = "Your playlist didn't load in time."; return; }
         var ch = ds.Catalog.Channels.FirstOrDefault(c => c.Id == r.ChannelId);
         var url = ch == null ? null : ds.StreamUrl(ch);
         if (url == null)
@@ -257,15 +262,24 @@ public static class RecordingService
         });
     }
 
-    static async Task RecordAsync(Recording r, string url, CancellationToken stop)
+    internal static async Task RecordAsync(Recording r, string url, CancellationToken stop)
     {
         var buf = new byte[256 * 1024];
         int failures = 0;
+        bool hls = false, sawVpn = false;
         // Keeps the time marks running straight through stream restarts and reconnects, so the file's length is right.
         var timeline = new TsTimeline();
         await using var file = new FileStream(r.FilePath, FileMode.Create, FileAccess.Write, FileShare.Read, 1 << 20);
         while (!stop.IsCancellationRequested && DateTime.Now < r.RecordUntil)
         {
+            // Kill switch: nothing is recorded outside the VPN – it carries on as soon as the VPN's back.
+            if (Vpn.HoldStreams)
+            {
+                sawVpn = true;
+                try { await Task.Delay(2000, stop); } catch { break; }
+                continue;
+            }
+            long before = r.Bytes;
             try
             {
                 using var until = CancellationTokenSource.CreateLinkedTokenSource(stop);
@@ -273,63 +287,98 @@ public static class RecordingService
                 if (left <= TimeSpan.Zero) break;
                 until.CancelAfter(left);
                 DownloadService.MakeRoomToWatch(forRecording: true); // a download steps aside if the plan would have no connection left
-                using var resp = await Client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, until.Token);
-                if (resp.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.ServiceUnavailable or (HttpStatusCode)458)
-                    throw new IOException("the provider refused the connection – your plan's connection limit may be reached");
-                resp.EnsureSuccessStatusCode();
-                await using var src = await resp.Content.ReadAsStreamAsync(until.Token);
-                using var idle = CancellationTokenSource.CreateLinkedTokenSource(until.Token);
-
-                timeline.NewConnection();
-                int have = 0;          // bytes in buf not written yet
-                bool synced = false;   // found where packets start
-                bool clocked = false;  // seen this connection's first clock mark
-                while (true)
+                if (!hls && HlsRecorder.LooksLikeHls(null, Uri.TryCreate(url, UriKind.Absolute, out var u) ? u : null)) hls = true;
+                if (hls)
+                    await HlsRecorder.RunAsync(Client, url, async (data, join) =>
+                    {
+                        await WritePiece(file, r, timeline, data, join);
+                        failures = 0;
+                    }, () => Vpn.HoldStreams, until.Token);
+                else
                 {
-                    idle.CancelAfter(TimeSpan.FromSeconds(20));
-                    if (have == buf.Length)
+                    using var resp = await Client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, until.Token);
+                    if (resp.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.ServiceUnavailable or (HttpStatusCode)458)
+                        throw new IOException("the provider refused the connection – your plan's connection limit may be reached");
+                    resp.EnsureSuccessStatusCode();
+                    var type = resp.Content.Headers.ContentType?.MediaType;
+                    if (HlsRecorder.LooksLikeHls(type, null)) { hls = true; continue; } // (it turned out to be an HLS list)
+                    if (type == "text/html") throw new IOException("the provider sent a web page instead of the channel");
+                    await using var src = await resp.Content.ReadAsStreamAsync(until.Token);
+                    using var idle = CancellationTokenSource.CreateLinkedTokenSource(until.Token);
+
+                    timeline.NewConnection();
+                    int have = 0;          // bytes in buf not written yet
+                    bool synced = false;   // found where packets start
+                    bool clocked = false;  // seen this connection's first clock mark
+                    while (!Vpn.HoldStreams)
                     {
-                        // No clock mark in the first 256 KB: write what's there as it is.
-                        clocked = true;
+                        idle.CancelAfter(TimeSpan.FromSeconds(20));
+                        if (have == buf.Length)
+                        {
+                            // No clock mark in the first 256 KB: write what's there as it is.
+                            clocked = true;
+                        }
+                        int n = have == buf.Length ? 0 : await src.ReadAsync(buf.AsMemory(have, buf.Length - have), idle.Token);
+                        if (n <= 0 && have < buf.Length) break;
+                        have += n;
+                        int start = 0;
+                        if (!synced)
+                        {
+                            if (have >= 7 && buf.AsSpan(0, 7).SequenceEqual("#EXTM3U"u8)) { hls = true; have = 0; break; }
+                            int sync = TsTimeline.FindSync(buf.AsSpan(0, have));
+                            if (sync < 0) { if (have > 4096) { await Write(file, r, buf, 0, have); have = 0; } continue; } // not TS: as is
+                            start = sync;
+                            synced = true;
+                        }
+                        if (!clocked)
+                        {
+                            int at = -1;
+                            for (int i = start; i + 188 <= have; i += 188)
+                                if (TsTimeline.HasPcr(buf.AsSpan(i, 188))) { at = i; break; }
+                            if (at < 0) { Shift(buf, ref have, start); continue; } // keep holding until the clock arrives
+                            timeline.Prime(buf.AsSpan(at, 188));
+                            clocked = true;
+                        }
+                        int done = timeline.Process(buf.AsSpan(start, have - start));
+                        await Write(file, r, buf, start, done);
+                        Shift(buf, ref have, start + done);
+                        if (r.Bytes - before > 256 * 1024) failures = 0; // (a few bytes and gone again isn't a working stream)
                     }
-                    int n = await src.ReadAsync(buf.AsMemory(have, buf.Length - have), idle.Token);
-                    if (n <= 0) break;
-                    have += n;
-                    failures = 0;
-                    int start = 0;
-                    if (!synced)
-                    {
-                        int sync = TsTimeline.FindSync(buf.AsSpan(0, have));
-                        if (sync < 0) { if (have > 4096) { await Write(file, r, buf, 0, have); have = 0; } continue; } // not TS: as is
-                        start = sync;
-                        synced = true;
-                    }
-                    if (!clocked)
-                    {
-                        int at = -1;
-                        for (int i = start; i + 188 <= have; i += 188)
-                            if (TsTimeline.HasPcr(buf.AsSpan(i, 188))) { at = i; break; }
-                        if (at < 0) { Shift(buf, ref have, start); continue; } // keep holding until the clock arrives
-                        timeline.Prime(buf.AsSpan(at, 188));
-                        clocked = true;
-                    }
-                    int done = timeline.Process(buf.AsSpan(start, have - start));
-                    await Write(file, r, buf, start, done);
-                    Shift(buf, ref have, start + done);
+                    if (hls) continue;
+                    if (synced && have > 0) await Write(file, r, buf, 0, have);
                 }
-                if (have > 0) await Write(file, r, buf, 0, have);
+                // It ended by itself: a drop if it had been going, a failure if hardly anything came – so a server that
+                // hangs up every time isn't asked again and again without a pause.
+                if (!Vpn.HoldStreams && r.Bytes - before <= 256 * 1024) failures = Math.Min(failures + 1, 5);
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested || DateTime.Now >= r.RecordUntil) { break; }
+            catch (CannotRecordException) { throw; }
+            catch (Exception ex) when (Vpn.HoldStreams) { Log.Info("Recording: waiting for the VPN (" + ex.Message + ")"); }
             catch (Exception ex) when (++failures <= 6)
             {
                 Log.Error(ex); // dropped: reconnect and carry on (a few seconds may be missing)
             }
             if (!stop.IsCancellationRequested && DateTime.Now < r.RecordUntil)
-                try { await Task.Delay(TimeSpan.FromSeconds(Math.Min(10, 2 * failures)), stop); } catch { break; }
-            if (failures > 6) throw new IOException("the stream kept dropping");
+                try { await Task.Delay(TimeSpan.FromSeconds(Math.Clamp(2 * failures, 0.5, 10)), stop); } catch { break; }
         }
         await file.FlushAsync();
+        if (sawVpn && r.Bytes == 0 && !stop.IsCancellationRequested) throw new CannotRecordException("the VPN wasn't connected, and streams are set to stop without it.");
         if (timeline.Jumps > 0) Log.Info($"Recording {r.Title}: smoothed {timeline.Jumps} jump(s) in the stream's timeline");
+    }
+
+    /// <summary>One piece of an HLS channel (whole packets), its time marks joined on to what's been written.</summary>
+    static async Task WritePiece(FileStream file, Recording r, TsTimeline timeline, byte[] data, bool join)
+    {
+        int start = TsTimeline.FindSync(data);
+        if (start < 0) throw new CannotRecordException("this channel's format can't be recorded");
+        if (join)
+        {
+            timeline.NewConnection();
+            for (int i = start; i + 188 <= data.Length; i += 188)
+                if (TsTimeline.HasPcr(data.AsSpan(i, 188))) { timeline.Prime(data.AsSpan(i, 188)); break; }
+        }
+        int done = timeline.Process(data.AsSpan(start));
+        await Write(file, r, data, start, done);
     }
 
     static async Task Write(FileStream file, Recording r, byte[] buf, int offset, int count)

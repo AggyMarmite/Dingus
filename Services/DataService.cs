@@ -23,6 +23,9 @@ public sealed class DataService
     };
 
     public CatalogData Catalog { get; private set; } = new();
+    string _catalogFor; // the playlist Catalog belongs to
+    /// <summary>The playlist in use has loaded (not still opening, or showing the one you've just switched from).</summary>
+    public bool CatalogReady => Catalog.Channels.Count > 0 && _catalogFor != null && _catalogFor == Active?.Id;
     public EpgData Epg { get; private set; } = EpgData.Empty;
 
     /// <summary>Swaps in a new guide and releases the old one's description file.</summary>
@@ -173,6 +176,7 @@ public sealed class DataService
 
         var p = Active;
         Catalog = new CatalogData();
+        _catalogFor = null;
         SetEpg(EpgData.Empty);
         Xtream = null;
 
@@ -190,7 +194,7 @@ public sealed class DataService
 
         var cached = await Task.Run(() => Time("playlist: reading the saved copy", () => ReadCatalog(CatalogFile(p))));
         if (gen != _gen) return;
-        if (cached != null) { RemoveDividers(cached); MergeCategories(cached); Catalog = cached; }
+        if (cached != null) { RemoveDividers(cached); MergeCategories(cached); Catalog = cached; _catalogFor = p.Id; }
         Raise(CatalogChanged, "new playlist");
         Memory.CompactSoon();
         Raise(EpgChanged, "new guide");
@@ -260,6 +264,8 @@ public sealed class DataService
             bool same = showingSaved && await Task.Run(() => Time("playlist: comparing with the saved copy", () => SameAsSaved(file, data)));
             if (gen != _gen) return;
             p.LastRefreshUtc = DateTime.UtcNow;
+            // Something didn't arrive: try again in an hour or so, not tomorrow.
+            if (_partMissing) p.LastRefreshUtc -= TimeSpan.FromHours(Math.Max(0, S.RefreshIntervalHours - 1));
             SettingsStore.Save();
             if (same)
             {
@@ -269,7 +275,7 @@ public sealed class DataService
                 if (!File.Exists(Path.ChangeExtension(file, ".bin")))
                     _ = Task.Run(() => { try { WriteCatalog(file, data); } catch (Exception ex) { Log.Error(ex); } });
                 AccountChanged?.Invoke();
-                Message?.Invoke($"Playlist up to date · {Catalog.Channels.Count:N0} channels · {Catalog.Movies.Count:N0} films · {Catalog.Series.Count:N0} shows{BackupNote(p)}");
+                Message?.Invoke($"Playlist up to date · {Catalog.Channels.Count:N0} channels · {Catalog.Movies.Count:N0} films · {Catalog.Series.Count:N0} shows{BackupNote(p)}{KeptNote}");
             }
             else
             {
@@ -277,9 +283,10 @@ public sealed class DataService
                 RemoveDividers(data); // (on screen only: the saved copy keeps them, so the switch can bring them back)
                 MergeCategories(data);
                 Catalog = data;
+                _catalogFor = p.Id;
                 Raise(CatalogChanged, "new playlist");
                 Memory.CompactSoon();
-                Message?.Invoke($"Playlist updated · {data.Channels.Count:N0} channels · {data.Movies.Count:N0} films · {data.Series.Count:N0} shows{BackupNote(p)}");
+                Message?.Invoke($"Playlist updated · {data.Channels.Count:N0} channels · {data.Movies.Count:N0} films · {data.Series.Count:N0} shows{BackupNote(p)}{KeptNote}");
             }
             ok = true;
         }
@@ -319,7 +326,9 @@ public sealed class DataService
         while (IsBusy) await Task.Delay(100); // (an update already running finishes first)
         p.ActiveServerIndex = 0; // the main server first again
         SettingsStore.Save();
-        await RefreshAsync(includeGuide: true); // replaces the saved copies only when the new ones arrive
+        _acceptEmpty = true; // (you asked for everything afresh: a section the provider now says is empty is emptied)
+        try { await RefreshAsync(includeGuide: true); } // replaces the saved copies only when the new ones arrive
+        finally { _acceptEmpty = false; }
         if (_refreshFailed) Message?.Invoke("Full refresh didn't finish – you still have everything from before. Try again in a moment.");
     }
 
@@ -474,8 +483,32 @@ public sealed class DataService
     /// <summary>A saved stream address, with the server swapped for the one in use.</summary>
     public string UseActiveServer(string url) => Failover.Rewrite(Active, url);
 
+    /// <summary>What a refresh couldn't get and kept from before ("films", "TV shows"), or null.</summary>
+    string _kept;
+    /// <summary>The films or shows didn't arrive in the last refresh (whether or not there were some to keep).</summary>
+    bool _partMissing;
+    bool _acceptEmpty;
+    string KeptNote => _kept == null ? "" : $" · {_kept} couldn't be updated this time, so you still have the ones from before";
+
+    /// <summary>
+    /// One list from the provider. When there was one before, an empty or broken answer is a hiccup, not "there are none
+    /// now" – it fails, so what you had is kept. (A Full refresh believes a proper empty list.)
+    /// </summary>
+    internal static async Task<List<T>> ListAsync<T>(Func<Task<List<T>>> get, bool hadSome, bool acceptEmpty)
+    {
+        List<T> l;
+        try { l = await get(); }
+        catch (NotAListException) when (!hadSome) { return new(); } // (some providers send nothing at all for a section they don't have)
+        if (l.Count == 0 && hadSome && !acceptEmpty) throw new NotAListException();
+        return l;
+    }
+
     async Task<CatalogData> FetchXtreamAsync(PlaylistConfig p, CancellationToken ct)
     {
+        _kept = null;
+        _partMissing = false;
+        var had = _catalogFor == p.Id ? Catalog : new CatalogData(); // what's showing now, for anything that doesn't arrive
+        bool empty = _acceptEmpty;
         var x = new XtreamClient(p);
         Xtream = x;
 
@@ -483,8 +516,9 @@ public sealed class DataService
         var account = await x.LoginAsync(ct);
 
         SetBusy(true, "Loading channels…");
-        var liveCats = await x.GetCategoriesAsync("get_live_categories", ct);
-        var live = await x.GetLiveStreamsAsync(ct);
+        // (If the channels don't arrive – or there are suddenly none – the refresh fails and everything stays as it was.)
+        var liveCats = await ListAsync(() => x.GetCategoriesAsync("get_live_categories", ct), had.LiveCategories.Count > 0, false);
+        var live = await ListAsync(() => x.GetLiveStreamsAsync(ct), had.Channels.Count > 0, false);
 
         List<Category> vodCats = new(), serCats = new();
         List<Movie> movies = new();
@@ -492,17 +526,29 @@ public sealed class DataService
         try
         {
             SetBusy(true, "Loading films…");
-            vodCats = await x.GetCategoriesAsync("get_vod_categories", ct);
-            movies = await x.GetMoviesAsync(ct);
+            vodCats = await ListAsync(() => x.GetCategoriesAsync("get_vod_categories", ct), had.VodCategories.Count > 0, empty);
+            movies = await ListAsync(() => x.GetMoviesAsync(ct), had.Movies.Count > 0, empty);
         }
-        catch (Exception ex) when (!ct.IsCancellationRequested) { Log.Error(ex); }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            Log.Error(ex);
+            _partMissing = true;
+            vodCats = had.VodCategories; movies = had.Movies;
+            if (movies.Count > 0) _kept = "films";
+        }
         try
         {
             SetBusy(true, "Loading TV shows…");
-            serCats = await x.GetCategoriesAsync("get_series_categories", ct);
-            series = await x.GetSeriesAsync(ct);
+            serCats = await ListAsync(() => x.GetCategoriesAsync("get_series_categories", ct), had.SeriesCategories.Count > 0, empty);
+            series = await ListAsync(() => x.GetSeriesAsync(ct), had.Series.Count > 0, empty);
         }
-        catch (Exception ex) when (!ct.IsCancellationRequested) { Log.Error(ex); }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            Log.Error(ex);
+            _partMissing = true;
+            serCats = had.SeriesCategories; series = had.Series;
+            if (series.Count > 0) _kept = _kept == null ? "TV shows" : "films and TV shows";
+        }
 
         return new CatalogData
         {
@@ -519,15 +565,21 @@ public sealed class DataService
     async Task<CatalogData> FetchM3uAsync(PlaylistConfig p, CancellationToken ct)
     {
         var src = Failover.Active(p)?.Trim() ?? "";
+        _kept = null;
+        _partMissing = false;
+        bool hadSome = _catalogFor == p.Id && Catalog.Channels.Count + Catalog.Movies.Count + Catalog.Series.Count > 0;
         SetBusy(true, "Downloading playlist…");
         if (File.Exists(src))
             return await Task.Run(() => { using var r = new StreamReader(src); return M3uParser.Parse(r); }, ct);
 
         using var resp = await Http.Client.GetAsync(src, HttpCompletionOption.ResponseHeadersRead, ct);
         resp.EnsureSuccessStatusCode();
-        await using var stream = await resp.Content.ReadAsStreamAsync(ct);
+        await using var stream = await Http.BodyAsync(resp, ct);
         SetBusy(true, "Reading playlist…");
-        return await Task.Run(() => { using var r = new StreamReader(stream); return M3uParser.Parse(r); });
+        var data = await Task.Run(() => { using var r = new StreamReader(stream); return M3uParser.Parse(r); });
+        // An error page or an empty answer where there was a playlist before: keep what you had.
+        if (hadSome && data.Channels.Count + data.Movies.Count + data.Series.Count == 0) throw new NotAListException();
+        return data;
     }
 
     public async Task RefreshEpgAsync()

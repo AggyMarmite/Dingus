@@ -73,6 +73,10 @@ public partial class MultiViewWindow : Window
         Closed += (_, _) => Open.Remove(this);
         InitializeComponent();
         if (first != null) _keep.Add(first);
+        Action vpnChanged = () => Dispatcher.InvokeAsync(HoldForVpn), vpnBack = () => Dispatcher.InvokeAsync(StartHeld);
+        Vpn.Changed += vpnChanged;
+        Vpn.Switched += vpnBack;
+        Closed += (_, _) => { Vpn.Changed -= vpnChanged; Vpn.Switched -= vpnBack; };
 
         SourceInitialized += (_, _) =>
         {
@@ -240,11 +244,59 @@ public partial class MultiViewWindow : Window
         UpdateWarning();
     }
 
+    /// <summary>How many Multi-view screens have a channel (each uses one of your plan's connections). Read from the background by downloads.</summary>
+    public static int PlayingCount => _playing;
+    static volatile int _playing;
+
+    /// <summary>Keeps the count, and the screen awake, while anything's showing.</summary>
+    void CountPlaying()
+    {
+        int n = _closing ? 0 : _tiles.Count(t => t.Row != null);
+        bool fewer = n < _playing;
+        _playing = n;
+        KeepAwake.Set(n > 0);
+        if (fewer) DownloadService.Nudge(); // a download waiting for a connection can carry on
+    }
+
+    bool _held;
+
+    /// <summary>Kill switch: the VPN isn't connected, so every screen stops until it is.</summary>
+    void HoldForVpn()
+    {
+        if (_closing) return;
+        if (_held && Vpn.DidNotStart && !Vpn.HoldStreams)
+        {
+            // It couldn't be turned on: say so, rather than wait for ever for a VPN that's off.
+            _held = false;
+            foreach (var t in _tiles.Where(t => t.Row != null)) { ShowStatus(t, "The VPN didn't connect, so this was stopped.\nClick to choose a channel."); t.Failed = true; }
+            return;
+        }
+        if (_held || !Vpn.HoldStreams) return;
+        _held = true;
+        foreach (var t in _tiles.Where(t => t.Row != null))
+        {
+            var player = t.Player;
+            Task.Run(() => { try { player.Stop(); } catch { } });
+            ShowStatus(t, "Waiting for the VPN – nothing plays outside it");
+        }
+    }
+
+    /// <summary>The VPN's back (or you turned it off): the screens it stopped start again.</summary>
+    void StartHeld()
+    {
+        if (_closing || !_held || Vpn.HoldStreams) return;
+        _held = false;
+        foreach (var t in _tiles.Where(t => t.Row != null)) PlayTile(t);
+    }
+
     void PlayTile(Tile t)
     {
+        CountPlaying();
+        if (Vpn.HoldStreams) { _held = true; ShowStatus(t, "Waiting for the VPN – nothing plays outside it"); return; }
         if (t.VariantIdx >= t.Variants.Count) return;
         var url = DataService.Instance.StreamUrl(t.Variants[t.VariantIdx]);
         if (url == null || !Uri.TryCreate(url, UriKind.Absolute, out var uri)) { ShowStatus(t, "This channel can't be played."); return; }
+        DownloadService.MakeRoomToWatch(); // a download steps aside if your plan would have no connection left
         ShowStatus(t, "Tuning…");
         var cache = Math.Clamp(SettingsStore.Current.NetworkCachingMs, 300, 10000);
         var player = t.Player;
@@ -265,7 +317,7 @@ public partial class MultiViewWindow : Window
 
     void OnTileFailed(Tile t)
     {
-        if (_closing || t.Row == null) return;
+        if (_closing || t.Row == null || _held) return;
         if (t.VariantIdx + 1 < t.Variants.Count)
         {
             t.VariantIdx++;
@@ -348,6 +400,7 @@ public partial class MultiViewWindow : Window
 
     void UpdateWarning()
     {
+        CountPlaying();
         var acc = DataService.Instance.Catalog.Account;
         int max = acc?.MaxConnections ?? 0;
         int active = _tiles.Count(t => t.Row != null);
@@ -408,6 +461,7 @@ public partial class MultiViewWindow : Window
     {
         if (_closing) return;
         _closing = true;
+        CountPlaying();
         FocusedRow ??= _focused?.Row;
         ReleaseTiles();
     }

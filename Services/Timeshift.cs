@@ -14,7 +14,7 @@ namespace Dingus.Services;
 /// </summary>
 public sealed class TimeshiftSession : IDisposable
 {
-    const int ChunkSize = 32 * 1024 * 1024;
+    readonly int ChunkSize = 32 * 1024 * 1024; // (smaller in the self-test)
     public const int PacketSize = 188; // MPEG-TS packet: jump targets are kept on packet boundaries
 
     static readonly HttpClient Client = MakeClient();
@@ -27,9 +27,13 @@ public sealed class TimeshiftSession : IDisposable
     readonly TaskCompletionSource<bool> _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
     readonly TimeSpan _keep;
     readonly long _maxBytes;
+    int _nextFile; // every chunk gets a file name of its own (counting the chunks held gave the same name again once old ones went)
     long _written; // absolute end of the data received so far
     long _first;   // absolute offset of the oldest byte still on disk
     bool _disposed;
+
+    /// <summary>Asked before every connection: true while nothing may connect (set by the player to the VPN's kill switch).</summary>
+    public static Func<bool> Hold { get; set; } = () => false;
 
     public string Id { get; } = Guid.NewGuid().ToString("N")[..12];
     public string SourceUrl { get; }
@@ -45,8 +49,9 @@ public sealed class TimeshiftSession : IDisposable
         public DateTime EndUtc;
     }
 
-    TimeshiftSession(string url, TimeSpan keep, long maxBytes)
+    TimeshiftSession(string url, TimeSpan keep, long maxBytes, int chunkSize = 0)
     {
+        if (chunkSize > 0) ChunkSize = chunkSize;
         SourceUrl = url;
         _keep = keep;
         _maxBytes = maxBytes;
@@ -110,6 +115,8 @@ public sealed class TimeshiftSession : IDisposable
         int failures = 0;
         while (!_cts.IsCancellationRequested)
         {
+            // Kill switch: never reconnects by itself outside the VPN. (Ending here lets the player hold the channel until it's back.)
+            if (Hold()) break;
             try
             {
                 using var req = new HttpRequestMessage(HttpMethod.Get, SourceUrl);
@@ -166,7 +173,7 @@ public sealed class TimeshiftSession : IDisposable
                 if (c == null || c.Length >= ChunkSize)
                 {
                     if (c != null) { c.Writer.Dispose(); c.Writer = null; }
-                    c = new Chunk { Start = _written + off, Path = Path.Combine(_dir, $"{_chunks.Count:D6}.ts") };
+                    c = new Chunk { Start = _written + off, Path = Path.Combine(_dir, $"{_nextFile++:D6}.ts") };
                     c.Writer = new FileStream(c.Path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, 1);
                     _chunks.Add(c);
                 }
@@ -193,6 +200,39 @@ public sealed class TimeshiftSession : IDisposable
         int drop = 0;
         while (drop < _index.Count - 1 && _index[drop + 1].Offset <= _first) drop++;
         if (drop > 0) _index.RemoveRange(0, drop);
+    }
+
+    /// <summary>
+    /// Self-test: runs far more through the buffer than it keeps, then reads back everything it still holds. Null when
+    /// every byte is right; otherwise what was wrong.
+    /// </summary>
+    internal static string SelfTest()
+    {
+        const int chunk = 64 * 1024;
+        using var s = new TimeshiftSession("test", TimeSpan.FromHours(1), chunk * 5, chunk);
+        static byte At(long i) => (byte)(i * 31 + (i >> 8) * 7 + (i >> 16) * 13); // what should be at each place
+        var b = new byte[10_000];
+        long at = 0;
+        for (int n = 0; n < 200; n++)
+        {
+            for (int i = 0; i < b.Length; i++) b[i] = At(at + i);
+            s.Append(b, b.Length);
+            at += b.Length;
+        }
+        long pos = 0, first = -1;
+        while (s.TryLocate(ref pos, out var path, out var start, out var avail))
+        {
+            if (first < 0) first = pos;
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            fs.Position = pos - start;
+            var got = new byte[avail];
+            int read = 0, r;
+            while (read < got.Length && (r = fs.Read(got, read, got.Length - read)) > 0) read += r;
+            if (read < got.Length) return $"only {read} of {got.Length} bytes were there at {pos}";
+            for (int i = 0; i < read; i++) if (got[i] != At(pos + i)) return $"the wrong part of the stream was at {pos + i} (kept from {first})";
+            pos += read;
+        }
+        return pos != at ? $"it stopped at {pos} of {at}" : first <= 0 ? "nothing old was dropped" : null;
     }
 
     // ------------------------------------------------------------------ positions
