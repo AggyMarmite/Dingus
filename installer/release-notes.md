@@ -1,3 +1,10 @@
+## What's new in Dingus 0.15.59
+
+* Windows & Linux: steadier live TV and rewinding.
+* Windows & Linux: more reliable recordings and VPN protection.
+* All apps: safer playlist and TV guide updates.
+* Bug fixes and other improvements.
+
 ## What's new in Dingus 0.15.58
 
 * Windows & Linux: merging a category now lists categories as you see them.
