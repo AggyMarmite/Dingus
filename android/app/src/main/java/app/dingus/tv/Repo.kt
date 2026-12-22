@@ -438,6 +438,10 @@ object Repo {
     private fun refreshChannelsNow(p: Playlist, already: Sources.Result?) {
         val t0 = System.currentTimeMillis()
         val r = already ?: Progress.step(Progress.LIVE) { Sources.load(p) }
+        // There were channels before and now there are none (or no categories): a hiccup at the provider, not a playlist
+        // that's been emptied. What's here stays, and the next update tries again.
+        if (already == null && ((r.channels.isEmpty() && channels.isNotEmpty()) || (r.categories.isEmpty() && categories.isNotEmpty())))
+            throw IOException("The provider sent an empty playlist – yours has been kept")
         val t1 = System.currentTimeMillis()
         Sources.accountInfo?.let { Account.remember(it); Sources.accountInfo = null }
         // Hidden categories' channels aren't kept at all (no saving, matching or guide listings for them): showing a
@@ -548,6 +552,21 @@ object Repo {
         if (failed.isNotEmpty()) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
             Notice.done("TV guide: couldn't read ${failed.joinToString(", ")}  ·  the others updated", 7_000)
         }, 4_500)
+        // Channels left without listings because a guide couldn't be read keep the ones they had from now on, so they
+        // don't go blank until that guide's back.
+        if (failed.isNotEmpty()) {
+            val now = System.currentTimeMillis()
+            var kept = 0
+            for (c in chans) {
+                if (keys.containsKey(c.id)) continue
+                val had = c.guideKey ?: continue
+                val k = "kept|$had"
+                if (programmes[k] == null) programmes[k] = guide[had]?.filter { it.stop > now }?.takeIf { it.isNotEmpty() }?.toTypedArray() ?: continue
+                keys[c.id] = k; kept++
+                c.guideLogo?.let { logos.putIfAbsent(c.id, it) }
+            }
+            Ui.test("guide-kept $kept")
+        }
         for (c in chans) { c.guideKey = keys[c.id]; c.guideLogo = logos[c.id] }
         for (c in raw) { c.guideKey = keys[c.id]; c.guideLogo = logos[c.id] }
         guide = programmes

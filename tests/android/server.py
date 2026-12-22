@@ -31,12 +31,15 @@ def playlist():
 
 import json, urllib.parse
 
+EMPTY = False  # /control?empty=1: the channel list comes back empty (a provider having a bad moment)
+
 def xtream(q):
     """A stand-in Xtream Codes panel: 3 live channels, 3 films, 2 shows."""
     a = q.get("action", [""])[0]
     if not a:
         return {"user_info": {"auth": 1, "username": "test", "status": "Active", "exp_date": "1893456000", "max_connections": "2", "active_cons": "0"}, "server_info": {"timezone": "Europe/London"}}
     if a == "get_live_categories": return [{"category_id": "1", "category_name": "UK: Entertainment"}, {"category_id": "2", "category_name": "Sport"}]
+    if a == "get_live_streams" and EMPTY: return []
     if a == "get_live_streams":
         return [{"num": 101, "name": "Test 1 HD", "stream_id": 1, "category_id": "1", "epg_channel_id": "test1.uk", "stream_icon": "", "tv_archive": 1, "tv_archive_duration": "3"},
                 {"num": 102, "name": "Test 2", "stream_id": 2, "category_id": "1", "epg_channel_id": "test2.uk", "stream_icon": ""},
@@ -74,6 +77,10 @@ class H(http.server.SimpleHTTPRequestHandler):
         if self.path.startswith("/playlist.m3u"): return self.send(playlist(), "audio/x-mpegurl")
         if self.path.startswith("/guide.xml"): return self.send(guide(), "application/xml")
         u = urllib.parse.urlparse(self.path)
+        if u.path == "/control":
+            global EMPTY
+            EMPTY = "empty=1" in u.query
+            return self.send(b"ok", "text/plain")
         if u.path == "/player_api.php": return self.send(json.dumps(xtream(urllib.parse.parse_qs(u.query))).encode(), "application/json")
         if u.path == "/xmltv.php": return self.send(guide(), "application/xml")
         if u.path.startswith("/live/") and u.path.endswith(".ts"): return self.live()

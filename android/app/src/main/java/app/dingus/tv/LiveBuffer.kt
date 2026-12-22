@@ -97,9 +97,9 @@ class LiveBuffer(private val url: String, root: File, private val maxSeconds: In
         var attempts = 0
         val buf = ByteArray(64 * 1024)
         while (!closed) {
+            val before = written
             try {
                 open().use { input ->
-                    attempts = 0
                     var seg = newSeg()
                     var out = FileOutputStream(seg.file)
                     try {
@@ -122,8 +122,14 @@ class LiveBuffer(private val url: String, root: File, private val maxSeconds: In
                         }
                     } finally { out.close() }
                 }
+                // It ended by itself. After a proper run it's opened again straight away; one that hangs up as soon as it's
+                // opened counts as failing, so the provider isn't asked over and over without a pause.
+                if (closed) return
+                if (written - before < ENOUGH) throw IOException("The stream ended as soon as it started")
+                attempts = 0
             } catch (e: Exception) {
                 if (closed) return
+                if (written - before >= ENOUGH) attempts = 0
                 Log.w("Dingus", "live buffer", e)
                 if (++attempts > 3) { failed = e; synchronized(lock) { (lock as Object).notifyAll() }; return }
                 SystemClock.sleep(1_000L * attempts)
@@ -214,6 +220,8 @@ class LiveBuffer(private val url: String, root: File, private val maxSeconds: In
     }
 
     companion object {
+        /** A connection that brought this much was working (whatever ended it). */
+        private const val ENOUGH = 64 * 1024L
         private const val SEG_BYTES = 8L * 1024 * 1024
     }
 }

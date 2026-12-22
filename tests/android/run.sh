@@ -178,6 +178,13 @@ fresh
 adb shell am start -n $PKG/.MainActivity --es dingus_test_xtream http://10.0.2.2:8000
 check "channels 3 categories 2" 60 "Xtream login: live channels loaded"
 check "guide 3" 60 "Xtream login: guide read"
+# The provider answers an update with an empty channel list: what was there stays, and the next update works.
+curl -s "http://localhost:8000/control?empty=1" >/dev/null; fresh
+adb shell am start -n $PKG/.MainActivity --ez dingus_test_refresh true
+check "test-refresh failed channels 3 categories 2" 40 "an empty channel list doesn't replace the channels you have"
+curl -s "http://localhost:8000/control?empty=0" >/dev/null; fresh
+adb shell am start -n $PKG/.MainActivity --ez dingus_test_refresh true
+check "test-refresh worked channels 3 categories 2" 40 "the next update works as usual"
 sleep 3
 fresh
 key KEYCODE_DPAD_LEFT 2

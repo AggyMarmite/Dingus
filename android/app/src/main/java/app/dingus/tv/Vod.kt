@@ -365,6 +365,9 @@ object Vod {
             }
             r.endArray()
         }
+        // No categories at all where there were some: a hiccup at the provider. The ones from before are kept.
+        val had = libs[kind]
+        if (cats.isEmpty() && kind !in fromScratch) had?.categories?.let { cats.addAll(it) }
         val listAction = if (kind == MOVIES) "get_vod_streams" else "get_series"
         // The whole list first (one request)…
         var full: List<VodItem>? = null
@@ -381,6 +384,8 @@ object Vod {
         catch (e: Exception) { Log.w("Dingus", "whole $kind list", e) }
         finally { tmp.delete() }
         fetchInfo["$kind-whole"] = when { full == null -> "the whole list didn't come"; readCutShort.get() == true -> "the whole list was cut short at ${Ui.count(full!!.size)}"; else -> "whole list ${Ui.count(full!!.size)}" } + raw
+        // (A full refresh that's told there's suddenly nothing: what's here stays.)
+        if (kind in fromScratch && full?.isEmpty() == true && had?.items?.isNotEmpty() == true) throw java.io.IOException("The provider sent an empty list")
         // Whole list in hand: shown straight away, and each category's own list checked in the background (below).
         // Without it: the categories' own lists now.
         val whole = full?.filter { m -> m.categories.any { !Store.isHidden("$kind:$it") } }?.map { m ->

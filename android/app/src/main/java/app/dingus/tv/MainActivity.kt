@@ -189,6 +189,10 @@ class MainActivity : BaseActivity(), GuideGrid.Listener {
         if (i.getBooleanExtra("dingus_test_vpn_quick", false)) { Vpn.provider = Vpn.CONFIGS; scope.launch { Vpn.quickConnect() } }
         if (i.getBooleanExtra("dingus_test_vpn_off", false)) scope.launch { Vpn.disconnect() }
         if (i.getBooleanExtra("dingus_test_reminder", false)) Reminders.testSoon()
+        if (i.getBooleanExtra("dingus_test_refresh", false)) Store.playlist?.let { p -> scope.launch {
+            val how = try { Repo.refreshChannels(p); "worked" } catch (e: Exception) { "failed" }
+            Ui.test("test-refresh $how channels ${Repo.channels.size} categories ${Repo.categories.size}")
+        } }
         if (i.getBooleanExtra("dingus_test_numbers_off", false)) { Store.showNumbers = false; grid.showNumbers = false; Ui.test("numbers false") }
         if (i.getBooleanExtra("dingus_test_move_send", false)) startActivity(Intent(this, MoveActivity::class.java).putExtra(MoveActivity.SEND, true).putExtra("dingus_test_loop", true))
         i.getStringExtra("dingus_test_move_from")?.let { a ->
