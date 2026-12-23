@@ -1,0 +1,1251 @@
+--------- beginning of main
+--------- beginning of system
+12-23 14:11:34.186  3068  3068 I DINGUS-TEST: main-shown
+12-23 14:11:34.237  3068  3068 I DINGUS-TEST: focus grid
+12-23 14:11:35.281  3068  3068 I DINGUS-TEST: guide-filled 0
+12-23 14:11:35.282  3068  3068 I DINGUS-TEST: guide-listings 0
+12-23 14:11:35.291  3068  3068 I DINGUS-TEST: update-none
+12-23 14:11:35.297  3068  3068 I DINGUS-TEST: notice-working Updating playlist & TV guide…
+12-23 14:11:35.300  3068  3288 I DINGUS-TEST: progress Updating Live TV…
+12-23 14:11:35.427  3068  3288 I DINGUS-TEST: progress Saving…
+12-23 14:11:35.499  3068  3068 I DINGUS-TEST: notice-retext Updating Live TV…
+12-23 14:11:35.499  3068  3068 I DINGUS-TEST: notice-working Updating Live TV…
+12-23 14:11:35.499  3068  3068 I DINGUS-TEST: notice-retext Saving…
+12-23 14:11:35.499  3068  3068 I DINGUS-TEST: notice-working Saving…
+12-23 14:11:35.506  3068  3068 I DINGUS-TEST: guide-filled 2
+12-23 14:11:35.506  3068  3068 I DINGUS-TEST: guide-listings 0
+12-23 14:11:35.506  3068  3068 I DINGUS-TEST: channels 3 categories 2
+12-23 14:11:35.534  3068  3288 I DINGUS-TEST: progress Updating TV guide…
+12-23 14:11:35.560  3068  3068 I DINGUS-TEST: notice-retext Updating TV guide…
+12-23 14:11:35.560  3068  3068 I DINGUS-TEST: notice-working Updating TV guide…
+12-23 14:11:35.584  3068  3288 I DINGUS-TEST: progress Saving…
+12-23 14:11:35.755  3068  3068 I DINGUS-TEST: notice-retext Saving…
+12-23 14:11:35.755  3068  3068 I DINGUS-TEST: notice-working Saving…
+12-23 14:11:35.763  3068  3068 I DINGUS-TEST: notice-done Playlist & TV guide updated
+12-23 14:11:35.763  3068  3068 I DINGUS-TEST: guide 3
+12-23 14:11:36.449  3068  3288 I DINGUS-TEST: title-logo Programme 2 on Test 1 none
+12-23 14:11:39.692  3068  3288 I DINGUS-TEST: selfcheck ok titles
+12-23 14:11:39.692  3068  3288 I DINGUS-TEST: selfcheck ok specials last
+12-23 14:11:39.692  3068  3288 I DINGUS-TEST: selfcheck ok moving a category
+12-23 14:11:39.700  3068  3068 I DINGUS-TEST: main-shown
+12-23 14:11:39.700  3068  3068 I DINGUS-TEST: guide-showing 2
+12-23 14:11:39.762  3068  3288 I DINGUS-TEST: selfcheck ok channel ids in an M3U link
+12-23 14:11:39.792  3068  3288 I DINGUS-TEST: selfcheck ok +1 channels
+12-23 14:11:39.823  3068  3288 I DINGUS-TEST: selfcheck ok numbered + channels
+12-23 14:11:39.823  3068  3288 I DINGUS-TEST: selfcheck ok names that only look like backups
+12-23 14:11:39.823  3068  3288 I DINGUS-TEST: selfcheck ok guide times without seconds
+12-23 14:11:39.825  3068  3288 I DINGUS-TEST: selfcheck ok an expired subscription
+12-23 14:11:39.827  3068  3287 I DINGUS-TEST: progress Updating Live TV…
+12-23 14:11:39.832  3068  3068 I DINGUS-TEST: notice-working Updating Live TV…
+12-23 14:11:39.841  3068  3287 I DINGUS-TEST: channels-dropped Test M3U
+12-23 14:11:39.867  3068  3288 I DINGUS-TEST: selfcheck ok an update for another playlist
+12-23 14:11:39.897  3068  3288 I DINGUS-TEST: selfcheck ok showing a merged channel again
+12-23 14:11:43.915  3068  3288 I DINGUS-TEST: selfcheck ok the move code
+12-23 14:11:43.928  3068  3288 I DINGUS-TEST: update-from-earlier-release 98.0.0
+12-23 14:11:43.934  3068  3288 I DINGUS-TEST: selfcheck ok an update in an earlier release
+12-23 14:11:43.934  3068  3288 I DINGUS-TEST: selfcheck done
+--------- beginning of crash
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: FATAL EXCEPTION: AsyncDvrDbTask-0
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: Process: com.android.tv, PID: 3795
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: java.lang.RuntimeException: An error occurred while executing doInBackground()
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: 	at android.os.AsyncTask$3.done(AsyncTask.java:354)
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: 	at java.util.concurrent.FutureTask.finishCompletion(FutureTask.java:383)
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: 	at java.util.concurrent.FutureTask.setException(FutureTask.java:252)
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: 	at java.util.concurrent.FutureTask.run(FutureTask.java:271)
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:764)
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: Caused by: android.database.sqlite.SQLiteException: no such column: failed_reason (code 1 SQLITE_ERROR): , while compiling: SELECT _id, priority, type, input_id, channel_id, program_id, program_title, start_time_utc_millis, end_time_utc_millis, season_number, episode_number, episode_title, program_description, program_long_description, program_poster_art_uri, program_thumbnail_uri, state, failed_reason, series_recording_id FROM schedules
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:903)
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:514)
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:588)
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:58)
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1408)
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: 	at android.database.sqlite.SQLiteQueryBuilder.query(SQLiteQueryBuilder.java:399)
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: 	at android.database.sqlite.SQLiteQueryBuilder.query(SQLiteQueryBuilder.java:294)
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: 	at com.android.tv.dvr.provider.DvrDatabaseHelper.query(DvrDatabaseHelper.java:276)
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: 	at com.android.tv.dvr.provider.AsyncDvrDbTask$AsyncDvrQueryScheduleTask.doInDvrBackground(AsyncDvrDbTask.java:128)
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: 	at com.android.tv.dvr.provider.AsyncDvrDbTask$AsyncDvrQueryScheduleTask.doInDvrBackground(AsyncDvrDbTask.java:115)
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: 	at com.android.tv.dvr.provider.AsyncDvrDbTask.doInBackground(AsyncDvrDbTask.java:65)
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: 	at android.os.AsyncTask$2.call(AsyncTask.java:333)
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: 	at java.util.concurrent.FutureTask.run(FutureTask.java:266)
+12-23 14:11:43.961  3795  3820 E AndroidRuntime: 	... 3 more
+12-23 14:11:44.486  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_CENTER on GuideGrid/
+12-23 14:11:44.487  3068  3068 I DINGUS-TEST: ok Test 1 HD programme=Programme 2 on Test 1 playing=null full=false
+12-23 14:11:44.542  3068  3068 I DINGUS-TEST: load Test 1 HD
+12-23 14:11:44.865  3068  3068 I DINGUS-TEST: video-decoder OMX.google.h264.decoder
+12-23 14:11:45.163  3068  3068 I DINGUS-TEST: preview Test 1 HD
+12-23 14:11:48.738  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_RIGHT on GuideGrid/
+12-23 14:11:49.176  3068  3068 I DINGUS-TEST: account null/null online
+12-23 14:11:49.344  3068  3288 I DINGUS-TEST: title-logo Programme 3 on Test 1 none
+12-23 14:11:50.064  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_RIGHT on GuideGrid/
+12-23 14:11:50.627  3068  3288 I DINGUS-TEST: title-logo Programme 4 on Test 1 none
+12-23 14:11:51.491  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_DOWN on GuideGrid/
+12-23 14:11:52.057  3068  3288 I DINGUS-TEST: title-logo Programme 4 on Test 2 none
+12-23 14:11:54.743  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_CENTER on GuideGrid/
+12-23 14:11:54.748  3068  3068 I DINGUS-TEST: ok Test 2 programme=Programme 4 on Test 2 playing=Test 1 HD full=false
+12-23 14:11:54.795  3068  3068 I DINGUS-TEST: reminder-menu Programme 4 on Test 2
+12-23 14:11:59.217  3068  3068 I DINGUS-TEST: account null/null online
+12-23 14:11:59.652  3068  3068 I DINGUS-TEST: dialog-ok RecycleListView
+12-23 14:11:59.659  3068  3068 I DINGUS-TEST: reminder-set true Programme 4 on Test 2
+12-23 14:12:02.937  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_LEFT on GuideGrid/
+12-23 14:12:03.502  3068  3288 I DINGUS-TEST: title-logo Programme 3 on Test 2 none
+12-23 14:12:04.362  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_LEFT on GuideGrid/
+12-23 14:12:04.911  3068  3288 I DINGUS-TEST: title-logo Programme 2 on Test 2 none
+12-23 14:12:05.720  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_LEFT on GuideGrid/
+12-23 14:12:05.721  3068  3068 I DINGUS-TEST: focus categories
+12-23 14:12:05.721  3068  3068 I DINGUS-TEST: categories-open
+12-23 14:12:05.737  3068  3068 I DINGUS-TEST: category-focus UK: Entertainment
+12-23 14:12:08.653  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_DOWN on TextView/UK: Entertainment
+12-23 14:12:08.671  3068  3068 I DINGUS-TEST: category-focus Sport
+12-23 14:12:08.963  3068  3068 I DINGUS-TEST: guide-filled 1
+12-23 14:12:08.963  3068  3068 I DINGUS-TEST: guide-listings 1
+12-23 14:12:09.515  3068  3288 I DINGUS-TEST: title-logo Programme 2 on Test 3 none
+12-23 14:12:10.851  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_CENTER on TextView/Sport
+12-23 14:12:10.854  3068  3068 I DINGUS-TEST: focus sideMenu
+12-23 14:12:10.855  3068  3068 I DINGUS-TEST: focus grid
+12-23 14:12:10.858  3068  3068 I DINGUS-TEST: guide-filled 1
+12-23 14:12:10.858  3068  3068 I DINGUS-TEST: guide-listings 1
+12-23 14:12:14.454  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_CENTER on GuideGrid/
+12-23 14:12:14.456  3068  3068 I DINGUS-TEST: ok Test 3 Sport programme=Programme 2 on Test 3 playing=Test 1 HD full=false
+12-23 14:12:14.456  3068  3068 I DINGUS-TEST: load Test 3 Sport
+12-23 14:12:14.678  3068  3068 I DINGUS-TEST: preview Test 3 Sport
+12-23 14:12:18.551  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_LEFT on GuideGrid/
+12-23 14:12:18.553  3068  3068 I DINGUS-TEST: category-focus UK: Entertainment
+12-23 14:12:18.553  3068  3068 I DINGUS-TEST: categories-open
+12-23 14:12:18.613  3068  3068 I DINGUS-TEST: category-focus Sport
+12-23 14:12:18.815  3068  3068 I DINGUS-TEST: account null/null online
+12-23 14:12:21.221  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_UP on TextView/Sport
+12-23 14:12:21.223  3068  3068 I DINGUS-TEST: category-focus UK: Entertainment
+12-23 14:12:21.487  3068  3068 I DINGUS-TEST: guide-filled 2
+12-23 14:12:21.487  3068  3068 I DINGUS-TEST: guide-listings 2
+12-23 14:12:23.233  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_CENTER on TextView/UK: Entertainment
+12-23 14:12:23.235  3068  3068 I DINGUS-TEST: focus sideMenu
+12-23 14:12:23.236  3068  3068 I DINGUS-TEST: focus grid
+12-23 14:12:23.239  3068  3068 I DINGUS-TEST: guide-filled 2
+12-23 14:12:23.239  3068  3068 I DINGUS-TEST: guide-listings 2
+12-23 14:12:28.032  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_CENTER on GuideGrid/
+12-23 14:12:28.036  3068  3068 I DINGUS-TEST: ok Test 1 HD programme=Programme 2 on Test 1 playing=Test 3 Sport full=false
+12-23 14:12:28.038  3068  3068 I DINGUS-TEST: load Test 1 HD
+12-23 14:12:28.286  3068  3068 I DINGUS-TEST: preview Test 1 HD
+12-23 14:12:28.823  3068  3068 I DINGUS-TEST: account null/null online
+12-23 14:12:29.691  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_DOWN on GuideGrid/
+12-23 14:12:32.279  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_CENTER on GuideGrid/
+12-23 14:12:32.280  3068  3068 I DINGUS-TEST: ok Test 2 programme=Programme 2 on Test 2 playing=Test 1 HD full=false
+12-23 14:12:32.281  3068  3068 I DINGUS-TEST: load Test 2
+12-23 14:12:32.371  3068  3068 I DINGUS-TEST: account null/null online
+12-23 14:12:32.515  3068  3068 I DINGUS-TEST: preview Test 2
+12-23 14:12:36.494  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_CENTER on GuideGrid/
+12-23 14:12:36.495  3068  3068 I DINGUS-TEST: ok Test 2 programme=Programme 2 on Test 2 playing=Test 2 full=false
+12-23 14:12:36.498  3068  3068 I DINGUS-TEST: fullscreen Test 2
+12-23 14:12:36.505  3068  3068 I DINGUS-TEST: stats HD  ·  no dropped frames
+12-23 14:12:36.506  3068  3068 I DINGUS-TEST: info short
+12-23 14:12:36.581  3068  3068 I DINGUS-TEST: stats HD  ·  no dropped frames
+12-23 14:12:36.767  3068  3068 I DINGUS-TEST: account null/null online
+12-23 14:12:38.593  3068  3068 I DINGUS-TEST: stats HD  ·  24 fps  ·  no dropped frames
+12-23 14:12:40.607  3068  3068 I DINGUS-TEST: stats HD  ·  25 fps  ·  no dropped frames
+12-23 14:12:42.390  3068  3068 I DINGUS-TEST: account null/null online
+12-23 14:12:42.611  3068  3068 I DINGUS-TEST: stats HD  ·  25 fps  ·  no dropped frames
+12-23 14:12:44.044  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_UP on full screen
+12-23 14:12:44.056  3068  3068 I DINGUS-TEST: stats HD  ·  25 fps  ·  no dropped frames
+12-23 14:12:44.056  3068  3068 I DINGUS-TEST: info short
+12-23 14:12:44.409  3068  3068 I DINGUS-TEST: load Test 1 HD
+12-23 14:12:44.612  3068  3068 I DINGUS-TEST: stats HD  ·  21 fps  ·  4 dropped
+12-23 14:12:44.781  3068  3068 I DINGUS-TEST: playing Test 1 HD 1280x720
+12-23 14:12:46.630  3068  3068 I DINGUS-TEST: stats HD  ·  21 fps  ·  4.4 Mbps  ·  4 dropped
+12-23 14:12:46.804  3068  3068 I DINGUS-TEST: account null/null online
+12-23 14:12:48.631  3068  3068 I DINGUS-TEST: stats HD  ·  25 fps  ·  3.6 Mbps  ·  4 dropped
+12-23 14:12:48.898  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_CENTER on full screen
+12-23 14:12:48.900  3068  3068 I DINGUS-TEST: stats HD  ·  25 fps  ·  3.6 Mbps  ·  4 dropped
+12-23 14:12:48.901  3068  3068 I DINGUS-TEST: info full
+12-23 14:12:50.632  3068  3068 I DINGUS-TEST: stats HD  ·  24 fps  ·  3.1 Mbps  ·  4 dropped
+12-23 14:12:52.633  3068  3068 I DINGUS-TEST: stats HD  ·  25 fps  ·  3.1 Mbps  ·  4 dropped
+12-23 14:12:52.907  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_DOWN on full screen
+12-23 14:12:52.911  3068  3068 I DINGUS-TEST: mini-guide open Test 1 HD
+12-23 14:12:54.641  3068  3068 I DINGUS-TEST: stats HD  ·  24 fps  ·  2.8 Mbps  ·  4 dropped
+12-23 14:12:55.267  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_DOWN on full screen
+12-23 14:12:56.662  3068  3068 I DINGUS-TEST: stats HD  ·  24 fps  ·  2.6 Mbps  ·  4 dropped
+12-23 14:12:58.663  3068  3068 I DINGUS-TEST: stats HD  ·  25 fps  ·  2.8 Mbps  ·  4 dropped
+12-23 14:12:58.790  3068  3068 I DINGUS-TEST: account null/null online
+12-23 14:12:58.965  3068  3068 I DINGUS-TEST: key KEYCODE_BACK on full screen
+12-23 14:12:58.968  3068  3068 I DINGUS-TEST: mini-guide closed
+12-23 14:13:00.664  3068  3068 I DINGUS-TEST: stats HD  ·  25 fps  ·  2.6 Mbps  ·  4 dropped
+12-23 14:13:02.665  3068  3068 I DINGUS-TEST: stats HD  ·  25 fps  ·  2.5 Mbps  ·  4 dropped
+12-23 14:13:04.687  3068  3068 I DINGUS-TEST: stats HD  ·  25 fps  ·  2.8 Mbps  ·  4 dropped
+12-23 14:13:06.689  3068  3068 I DINGUS-TEST: stats HD  ·  25 fps  ·  2.6 Mbps  ·  4 dropped
+12-23 14:13:08.690  3068  3068 I DINGUS-TEST: stats HD  ·  25 fps  ·  2.5 Mbps  ·  4 dropped
+12-23 14:13:10.692  3068  3068 I DINGUS-TEST: stats HD  ·  24 fps  ·  2.8 Mbps  ·  4 dropped
+12-23 14:13:12.560  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_LEFT on full screen
+12-23 14:13:12.695  3068  3068 I DINGUS-TEST: stats HD  ·  25 fps  ·  2.6 Mbps  ·  4 dropped
+12-23 14:13:13.185  3068  3068 I DINGUS-TEST: timeshift behind 10s
+12-23 14:13:13.188  3068  3068 I DINGUS-TEST: stats HD  ·  25 fps  ·  2.6 Mbps  ·  4 dropped
+12-23 14:13:13.188  3068  3068 I DINGUS-TEST: info short
+12-23 14:13:13.447  3068  3068 I DINGUS-TEST: playing Test 1 HD 1280x720
+12-23 14:13:13.695  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_LEFT on full screen
+12-23 14:13:14.303  3068  3068 I DINGUS-TEST: timeshift behind 20s
+12-23 14:13:14.307  3068  3068 I DINGUS-TEST: stats HD  ·  25 fps  ·  2.6 Mbps  ·  6 dropped
+12-23 14:13:14.307  3068  3068 I DINGUS-TEST: info short
+12-23 14:13:14.622  3068  3068 I DINGUS-TEST: playing Test 1 HD 1280x720
+12-23 14:13:14.696  3068  3068 I DINGUS-TEST: stats HD  ·  25 fps  ·  19.0 Mbps  ·  6 dropped
+12-23 14:13:16.697  3068  3068 I DINGUS-TEST: stats HD  ·  2 fps  ·  12.6 Mbps  ·  6 dropped
+12-23 14:13:17.458  3068  3068 I DINGUS-TEST: account null/null online
+12-23 14:13:18.698  3068  3068 I DINGUS-TEST: stats HD  ·  25 fps  ·  8.5 Mbps  ·  6 dropped
+12-23 14:13:20.122  3068  3068 I DINGUS-TEST: key KEYCODE_MEDIA_PLAY_PAUSE on full screen
+12-23 14:13:20.123  3068  3068 I DINGUS-TEST: timeshift paused
+12-23 14:13:20.699  3068  3068 I DINGUS-TEST: stats HD  ·  18 fps  ·  6.1 Mbps  ·  6 dropped
+12-23 14:13:22.560  3068  3068 I DINGUS-TEST: key KEYCODE_MEDIA_PLAY_PAUSE on full screen
+12-23 14:13:22.699  3068  3068 I DINGUS-TEST: stats HD  ·  4.6 Mbps  ·  6 dropped
+12-23 14:13:24.692  3068  3068 I DINGUS-TEST: key KEYCODE_MENU on full screen
+12-23 14:13:24.774  3068  3068 I DINGUS-TEST: mini-menu Test 1 HD
+12-23 14:13:24.776  3068  3068 I DINGUS-TEST: stats HD  ·  24 fps  ·  4.0 Mbps  ·  6 dropped
+12-23 14:13:26.788  3068  3068 I DINGUS-TEST: stats HD  ·  21 fps  ·  3.3 Mbps  ·  6 dropped
+12-23 14:13:27.478  3068  3068 I DINGUS-TEST: account null/null online
+12-23 14:13:28.789  3068  3068 I DINGUS-TEST: stats HD  ·  25 fps  ·  3.1 Mbps  ·  6 dropped
+12-23 14:13:29.710  3068  3068 I DINGUS-TEST: stats HD  ·  25 fps  ·  3.1 Mbps  ·  6 dropped
+12-23 14:13:29.710  3068  3068 I DINGUS-TEST: info short
+12-23 14:13:30.791  3068  3068 I DINGUS-TEST: stats HD  ·  23 fps  ·  3.0 Mbps  ·  6 dropped
+12-23 14:13:32.682  3068  3068 I DINGUS-TEST: key KEYCODE_BACK on full screen
+12-23 14:13:32.812  3068  3068 I DINGUS-TEST: stats HD  ·  23 fps  ·  2.7 Mbps  ·  6 dropped
+12-23 14:13:34.501  3068  3068 I DINGUS-TEST: key KEYCODE_BACK on full screen
+12-23 14:13:34.502  3068  3068 I DINGUS-TEST: frame-rate back to 0
+12-23 14:13:34.507  3068  3068 I DINGUS-TEST: timeshift behind 0s
+12-23 14:13:34.508  3068  3068 I DINGUS-TEST: guide-shown Test 1 HD
+12-23 14:13:34.906  3068  3068 I DINGUS-TEST: preview Test 1 HD
+12-23 14:13:38.929  3068  3068 I DINGUS-TEST: account null/null online
+12-23 14:13:39.961  3068  3068 I DINGUS-TEST: key KEYCODE_BACK on GuideGrid/
+12-23 14:13:39.964  3068  3068 I DINGUS-TEST: category-focus UK: Entertainment
+12-23 14:13:39.964  3068  3068 I DINGUS-TEST: categories-open
+12-23 14:13:41.561  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_LEFT on TextView/UK: Entertainment
+12-23 14:13:41.571  3068  3068 I DINGUS-TEST: focus navGuide
+12-23 14:13:41.572  3068  3068 I DINGUS-TEST: menu-open
+12-23 14:13:44.864  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_DOWN on TextView/Live TV
+12-23 14:13:44.871  3068  3068 I DINGUS-TEST: focus navSearch
+12-23 14:13:44.871  3068  3068 I DINGUS-TEST: menu-row Search
+12-23 14:13:45.775  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_DOWN on TextView/Search
+12-23 14:13:45.777  3068  3068 I DINGUS-TEST: focus settings
+12-23 14:13:45.778  3068  3068 I DINGUS-TEST: menu-row Settings
+12-23 14:13:46.762  3068  3068 I DINGUS-TEST: key KEYCODE_DPAD_CENTER on TextView/Settings
+12-23 14:13:46.766  3068  3068 I DINGUS-TEST: category-focus UK: Entertainment
+12-23 14:13:46.766  3068  3068 I DINGUS-TEST: menu-closed
+12-23 14:13:46.768  3068  3068 I DINGUS-TEST: focus sideMenu
+12-23 14:13:46.769  3068  3068 I DINGUS-TEST: focus grid
+12-23 14:13:46.795  3068  3068 I DINGUS-TEST: menu-go SETTINGS
+12-23 14:13:47.049  3068  3068 I DINGUS-TEST: settings-section Playlist
+12-23 14:13:47.054  3068  3068 I DINGUS-TEST: settings-shown
+12-23 14:13:47.235  3068  3068 I DINGUS-TEST: account null/null online
+12-23 14:13:49.263  3068  3068 I DINGUS-TEST: settings-section TV guide
+12-23 14:13:50.646  3068  3068 I DINGUS-TEST: settings-section Live TV
+12-23 14:13:50.958  3068  3068 I DINGUS-TEST: account null/null online
+12-23 14:13:52.046  3068  3068 I DINGUS-TEST: settings-section Playback
+12-23 14:13:53.200  3068  3068 I DINGUS-TEST: settings-into Playback: Subtitles automatically
+12-23 14:13:55.518  3068  3068 I DINGUS-TEST: settings-section Live TV
+12-23 14:13:56.735  3068  3068 I DINGUS-TEST: settings-into Live TV: Watch in the guide first
+12-23 14:14:00.404  3068  3068 I DINGUS-TEST: main-shown
+12-23 14:14:00.404  3068  3068 I DINGUS-TEST: guide-showing 2
+12-23 14:14:00.965  3068  3068 I DINGUS-TEST: account null/null online
+12-23 14:14:01.009  3068  3068 I DINGUS-TEST: load Test 1 HD
+12-23 14:14:01.086  3068  3068 I DINGUS-TEST: video-decoder OMX.google.h264.decoder
+12-23 14:14:01.233  3068  3068 I DINGUS-TEST: preview Test 1 HD
+12-23 14:14:02.525  3068  3068 I DINGUS-TEST: main-shown
+12-23 14:14:02.525  3068  3068 I DINGUS-TEST: guide-showing 2
+12-23 14:14:02.650  3068  3068 I DINGUS-TEST: settings-section Playlist
+12-23 14:14:02.659  3068  3068 I DINGUS-TEST: vpn-section
+12-23 14:14:02.660  3068  3068 I DINGUS-TEST: settings-section VPN
+12-23 14:14:02.668  3068  3068 I DINGUS-TEST: settings-section Playlist
+12-23 14:14:02.673  3068  3068 I DINGUS-TEST: settings-shown
+12-23 14:14:02.933  3068  3068 I DINGUS-TEST: vpn-locations 142
+12-23 14:14:02.996  3068  3287 I DINGUS-TEST: vpn-ip 4.242.198.98 · Phoenix, US
+12-23 14:14:04.773  3068  3068 I DINGUS-TEST: main-shown
+12-23 14:14:04.773  3068  3068 I DINGUS-TEST: guide-showing 2
+12-23 14:14:04.779  3068  3068 I DINGUS-TEST: update-found 99.0.0
+12-23 14:14:05.279  3068  3068 I DINGUS-TEST: account null/null online
+12-23 14:14:05.392  3068  3068 I DINGUS-TEST: load Test 1 HD
+12-23 14:14:05.635  3068  3068 I DINGUS-TEST: video-decoder OMX.google.h264.decoder
+12-23 14:14:06.198  3068  3068 I DINGUS-TEST: preview Test 1 HD
+12-23 14:14:10.224  3068  3068 I DINGUS-TEST: account null/null online
+12-23 14:14:12.421  3068  3068 I DINGUS-TEST: update-downloaded 20783613
+12-23 14:14:12.505  3068  3068 I DINGUS-TEST: update-needs-permission
+12-23 14:14:15.309  3068  3068 I DINGUS-TEST: account null/null online
+12-23 14:14:19.119  3068  3068 I DINGUS-TEST: main-shown
+12-23 14:14:19.119  3068  3068 I DINGUS-TEST: guide-showing 2
+12-23 14:14:19.146  3068  3068 I DINGUS-TEST: guide-filled 0
+12-23 14:14:19.146  3068  3068 I DINGUS-TEST: guide-listings 0
+12-23 14:14:19.162  3068  3068 I DINGUS-TEST: guide-filled 0
+12-23 14:14:19.162  3068  3068 I DINGUS-TEST: guide-listings 0
+12-23 14:14:19.170  3068  3068 I DINGUS-TEST: notice-working Updating playlist & TV guide…
+12-23 14:14:19.173  3068  3288 I DINGUS-TEST: progress Updating Live TV…
+12-23 14:14:19.204  3068  3068 I DINGUS-TEST: notice-retext Updating Live TV…
+12-23 14:14:19.204  3068  3068 I DINGUS-TEST: notice-working Updating Live TV…
+12-23 14:14:19.251  3068  3288 I DINGUS-TEST: server-in-use 1
+12-23 14:14:19.268  3068  3288 I DINGUS-TEST: progress Saving…
+12-23 14:14:19.269  3068  3068 I DINGUS-TEST: notice-retext Saving…
+12-23 14:14:19.269  3068  3068 I DINGUS-TEST: notice-working Saving…
+12-23 14:14:19.271  3068  3068 I DINGUS-TEST: channels 3 categories 2
+12-23 14:14:19.271  3068  3288 I DINGUS-TEST: progress Updating TV guide…
+12-23 14:14:19.315  3068  3068 I DINGUS-TEST: guide-filled 2
+12-23 14:14:19.315  3068  3068 I DINGUS-TEST: guide-listings 0
+12-23 14:14:19.315  3068  3068 I DINGUS-TEST: notice-retext Updating TV guide…
+12-23 14:14:19.315  3068  3068 I DINGUS-TEST: notice-working Updating TV guide…
+12-23 14:14:19.340  3068  3288 I DINGUS-TEST: progress Saving…
+12-23 14:14:19.349  3068  3068 I DINGUS-TEST: notice-retext Saving…
+12-23 14:14:19.349  3068  3068 I DINGUS-TEST: notice-working Saving…
+12-23 14:14:19.352  3068  3068 I DINGUS-TEST: notice-done Playlist & TV guide updated
+12-23 14:14:19.352  3068  3068 I DINGUS-TEST: guide 3
+12-23 14:14:20.191  3068  3068 I DINGUS-TEST: main-shown
+12-23 14:14:20.191  3068  3068 I DINGUS-TEST: guide-showing 2
+12-23 14:14:20.194  3068  3068 I DINGUS-TEST: guide-filled 0
+12-23 14:14:20.194  3068  3068 I DINGUS-TEST: guide-listings 0
+12-23 14:14:20.196  3068  3068 I DINGUS-TEST: notice-working Updating playlist & TV guide…
+12-23 14:14:20.196  3068  8160 I DINGUS-TEST: progress Updating Live TV…
+12-23 14:14:20.218  3068  3068 I DINGUS-TEST: notice-retext Updating Live TV…
+12-23 14:14:20.218  3068  3068 I DINGUS-TEST: notice-working Updating Live TV…
+12-23 14:14:20.232  3068  8160 I DINGUS-TEST: progress Saving…
+12-23 14:14:20.245  3068  3068 I DINGUS-TEST: notice-retext Saving…
+12-23 14:14:20.246  3068  3068 I DINGUS-TEST: notice-working Saving…
+12-23 14:14:20.248  3068  3068 I DINGUS-TEST: guide-filled 2
+12-23 14:14:20.248  3068  3068 I DINGUS-TEST: guide-listings 0
+12-23 14:14:20.248  3068  3068 I DINGUS-TEST: channels 3 categories 2
+12-23 14:14:20.256  3068  3288 I DINGUS-TEST: progress Updating TV guide…
+12-23 14:14:20.279  3068  3068 I DINGUS-TEST: notice-retext Updating TV guide…
+12-23 14:14:20.279  3068  3068 I DINGUS-TEST: notice-working Updating TV guide…
+12-23 14:14:20.335  3068  3068 I DINGUS-TEST: account 0/2 online
+12-23 14:14:20.395  3068  3288 I DINGUS-TEST: progress Saving…
+12-23 14:14:20.396  3068  3068 I DINGUS-TEST: notice-retext Saving…
+12-23 14:14:20.396  3068  3068 I DINGUS-TEST: notice-working Saving…
+12-23 14:14:20.406  3068  3068 I DINGUS-TEST: notice-done Playlist & TV guide updated
+12-23 14:14:20.406  3068  3068 I DINGUS-TEST: guide 3
+12-23 14:14:20.502  3068  3068 I DINGUS-TEST: main-shown
+12-23 14:14:20.502  3068  3068 I DINGUS-TEST: guide-showing 2
+12-23 14:14:20.515  3068  3288 I DINGUS-TEST: progress Updating Live TV…
+12-23 14:14:20.544  3068  3068 I DINGUS-TEST: notice-working Updating Live TV…
+12-23 14:14:20.544  3068  3068 I DINGUS-TEST: test-refresh failed channels 3 categories 2
+12-23 14:14:20.702  3068  3068 I DINGUS-TEST: main-shown
+12-23 14:14:20.702  3068  3068 I DINGUS-TEST: guide-showing 2
+12-23 14:14:20.703  3068  3287 I DINGUS-TEST: progress Updating Live TV…
+12-23 14:14:20.718  3068  3287 I DINGUS-TEST: progress Saving…
+12-23 14:14:20.724  3068  3068 I DINGUS-TEST: notice-retext Updating Live TV…
+12-23 14:14:20.724  3068  3068 I DINGUS-TEST: notice-working Updating Live TV…
+12-23 14:14:20.724  3068  3068 I DINGUS-TEST: notice-retext Saving…
+12-23 14:14:20.724  3068  3068 I DINGUS-TEST: notice-working Saving…
+12-23 14:14:20.725  3068  3068 I DINGUS-TEST: test-refresh worked channels 3 categories 2
+12-23 14:14:22.237  8218  8218 I DINGUS-TEST: main-shown
+12-23 14:14:22.268  8218  8218 I DINGUS-TEST: focus grid
+12-23 14:14:23.085  8218  8218 I DINGUS-TEST: guide-filled 2
+12-23 14:14:23.085  8218  8218 I DINGUS-TEST: guide-listings 0
+12-23 14:14:23.086  8218  8218 I DINGUS-TEST: account 0/2 online
+12-23 14:14:24.158  8218  8218 I DINGUS-TEST: key KEYCODE_DPAD_CENTER on GuideGrid/
+12-23 14:14:24.160  8218  8218 I DINGUS-TEST: ok Test 1 HD programme=Programme 2 on Test 1 playing=null full=false
+12-23 14:14:24.174  8218  8218 I DINGUS-TEST: load Test 1 HD
+12-23 14:14:24.412  8218  8218 I DINGUS-TEST: video-decoder OMX.google.h264.decoder
+12-23 14:14:24.602  8218  8218 I DINGUS-TEST: preview Test 1 HD
+12-23 14:14:28.614  8218  8218 I DINGUS-TEST: account offline The server answered 502
+12-23 14:14:31.455  8218  8218 I DINGUS-TEST: preview Test 1 HD
+12-23 14:14:33.367  8218  8218 I DINGUS-TEST: load Test 1 HD
+12-23 14:14:35.466  8218  8218 I DINGUS-TEST: account offline The server answered 502
+12-23 14:14:38.624  8218  8218 I DINGUS-TEST: account online (check: The server answered 502)
+12-23 14:14:39.438  8218  8218 I DINGUS-TEST: error ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
+12-23 14:14:39.438  8218  8218 I DINGUS-TEST: format-guess 1
+12-23 14:14:39.438  8218  8218 I DINGUS-TEST: load Test 1 HD
+12-23 14:14:42.487  8218  8218 I DINGUS-TEST: error ERROR_CODE_IO_BAD_HTTP_STATUS
+12-23 14:14:45.476  8218  8218 I DINGUS-TEST: account online (check: The server answered 502)
+12-23 14:14:45.487  8218  8218 I DINGUS-TEST: load Test 1 HD
+12-23 14:14:51.522  8218  8218 I DINGUS-TEST: error ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
+12-23 14:14:51.522  8218  8218 I DINGUS-TEST: format-guess 1
+12-23 14:14:51.522  8218  8218 I DINGUS-TEST: load Test 1 HD
+12-23 14:14:54.580  8218  8218 I DINGUS-TEST: error ERROR_CODE_IO_BAD_HTTP_STATUS
+12-23 14:14:59.082  8218  8218 I DINGUS-TEST: load Test 1 HD
+12-23 14:15:05.118  8218  8218 I DINGUS-TEST: error ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
+12-23 14:15:05.118  8218  8218 I DINGUS-TEST: format-guess 1
+12-23 14:15:05.118  8218  8218 I DINGUS-TEST: load Test 1 HD
+12-23 14:15:08.155  8218  8218 I DINGUS-TEST: error ERROR_CODE_IO_BAD_HTTP_STATUS
+12-23 14:15:08.207  8218  8218 I DINGUS-TEST: waiting-for-connection
+12-23 14:15:23.210  8218  8218 I DINGUS-TEST: connection-back after 3
+12-23 14:15:23.210  8218  8218 I DINGUS-TEST: load Test 1 HD
+12-23 14:15:23.282  8218  8218 I DINGUS-TEST: video-decoder OMX.google.h264.decoder
+12-23 14:15:23.441  8218  8218 I DINGUS-TEST: preview Test 1 HD
+12-23 14:15:27.478  8218  8218 I DINGUS-TEST: account 0/2 online
+12-23 14:15:27.811  8218  8218 I DINGUS-TEST: key KEYCODE_DPAD_LEFT on GuideGrid/
+12-23 14:15:27.812  8218  8218 I DINGUS-TEST: focus categories
+12-23 14:15:27.812  8218  8218 I DINGUS-TEST: categories-open
+12-23 14:15:27.860  8218  8218 I DINGUS-TEST: category-focus UK: Entertainment
+12-23 14:15:30.276  8218  8218 I DINGUS-TEST: key KEYCODE_DPAD_RIGHT on TextView/UK: Entertainment
+12-23 14:15:30.277  8218  8218 I DINGUS-TEST: focus sideMenu
+12-23 14:15:30.279  8218  8218 I DINGUS-TEST: focus grid
+12-23 14:15:33.053  8218  8218 I DINGUS-TEST: key KEYCODE_MENU on GuideGrid/
+12-23 14:15:33.132  8218  8218 I DINGUS-TEST: mini-menu Programme 2 on Test 1
+12-23 14:15:33.132  8218  8218 I DINGUS-TEST: channel-menu Test 1 HD
+12-23 14:15:37.542  8218  8218 I DINGUS-TEST: account 0/2 online
+12-23 14:15:37.730  8218  8218 I DINGUS-TEST: catchup-list Test 1 HD 6
+12-23 14:15:44.235  8218  8218 I DINGUS-TEST: dialog-ok RecycleListView
+12-23 14:15:44.236  8218  8218 I DINGUS-TEST: ok Test 1 HD programme=Programme 1 on Test 1 playing=Test 1 HD full=false
+12-23 14:15:44.312  8218  8218 I DINGUS-TEST: catchup Test 1 HD Programme 1 on Test 1
+12-23 14:15:44.554  8218  8218 I DINGUS-TEST: vod-details Test 1 HD  ·  Programme 1 on Test 1 meta false plot false
+12-23 14:15:44.566  8218  8218 I DINGUS-TEST: vod-details Test 1 HD  ·  Programme 1 on Test 1 meta false plot false
+12-23 14:15:46.433  8218  8218 I DINGUS-TEST: video-decoder OMX.google.h264.decoder
+12-23 14:15:46.599  8218  8218 I DINGUS-TEST: vod-first-frame
+12-23 14:15:46.634  8218  8218 I DINGUS-TEST: vod-playing Test 1 HD  ·  Programme 1 on Test 1
+12-23 14:15:48.548  8218  8218 I DINGUS-TEST: account 0/2 online
+12-23 14:15:53.444  8218  8218 I DINGUS-TEST: main-shown
+12-23 14:15:53.444  8218  8218 I DINGUS-TEST: guide-showing 2
+12-23 14:15:53.896  8218  8218 I DINGUS-TEST: frame-rate back to 0
+12-23 14:15:56.606  8218  8218 I DINGUS-TEST: key KEYCODE_BACK on GuideGrid/
+12-23 14:15:56.609  8218  8218 I DINGUS-TEST: category-focus UK: Entertainment
+12-23 14:15:56.609  8218  8218 I DINGUS-TEST: categories-open
+12-23 14:15:57.756  8218  8218 I DINGUS-TEST: key KEYCODE_DPAD_LEFT on TextView/UK: Entertainment
+12-23 14:15:57.760  8218  8218 I DINGUS-TEST: focus navGuide
+12-23 14:15:57.762  8218  8218 I DINGUS-TEST: menu-open
+12-23 14:15:57.770  8218  8218 I DINGUS-TEST: account 0/2 online
+12-23 14:15:59.929  8218  8218 I DINGUS-TEST: key KEYCODE_DPAD_DOWN on TextView/Live TV
+12-23 14:15:59.930  8218  8218 I DINGUS-TEST: focus navFilms
+12-23 14:15:59.931  8218  8218 I DINGUS-TEST: menu-row Films
+12-23 14:16:00.771  8218  8218 I DINGUS-TEST: key KEYCODE_DPAD_CENTER on TextView/Films
+12-23 14:16:00.775  8218  8218 I DINGUS-TEST: category-focus UK: Entertainment
+12-23 14:16:00.775  8218  8218 I DINGUS-TEST: menu-closed
+12-23 14:16:00.776  8218  8218 I DINGUS-TEST: focus sideMenu
+12-23 14:16:00.776  8218  8218 I DINGUS-TEST: focus grid
+12-23 14:16:00.782  8218  8218 I DINGUS-TEST: menu-go FILMS
+12-23 14:16:00.933  8218  8218 I DINGUS-TEST: focus rows
+12-23 14:16:00.989  8218  8249 I DINGUS-TEST: progress Updating films…
+12-23 14:16:01.056  8218  8249 I DINGUS-TEST: progress Saving…
+12-23 14:16:01.146  8218  8218 I DINGUS-TEST: notice-working Updating films…
+12-23 14:16:01.146  8218  8218 I DINGUS-TEST: notice-retext Saving…
+12-23 14:16:01.146  8218  8218 I DINGUS-TEST: notice-working Saving…
+12-23 14:16:01.147  8218  8218 I DINGUS-TEST: browse-cat Featured 0
+12-23 14:16:01.160  8218  8218 I DINGUS-TEST: library movies 23
+12-23 14:16:01.198  8218  8218 I DINGUS-TEST: rows-set BrowseActivity.kt:336
+12-23 14:16:01.202  8218  8218 I DINGUS-TEST: row-bind Recently added
+12-23 14:16:01.213  8218  8218 I DINGUS-TEST: card-bind-from RowsAdapter.access$countBind:58 < RowsAdapter$CardsAdapter.onBindViewHolder:249 < RowsAdapter$CardsAdapter.onBindViewHolder:172 < RecyclerView$Adapter.onBindViewHolder:7747 < RecyclerView$Adapter.bindViewHolder:7847 < RecyclerView$Recycler.tryBindViewHolderByDeadline:6646 < RecyclerView$Recycler.tryGetViewHolderForPositionByDeadline:6917 < RecyclerView$Recycler.getViewForPosition:6757 < RecyclerView$Recycler.getViewForPosition:6753 < LinearLayoutManager$LayoutState.next:2362 < LinearLayoutManager.layoutChunk:1662 < LinearLayoutManager.fill:1622 < LinearLayoutManager.onLayoutChildren:687 < RecyclerView.dispatchLayoutStep2:4645 < RecyclerView.onMeasure:4022 < View.measure:23169 < ViewGroup.measureChildWithMargins:6749 < LinearLayout.measureChildBeforeLayout:1535 < LinearLayout.measureVertical:825 < LinearLayout.onMeasure:704 < View.measure:23169 < RecyclerView$LayoutManager.measureChildWithMargins:10210 < LinearLayoutManager.layoutChunk:1688 < LinearLayoutManager.fill:1622 < LinearLayoutManager.onLayoutChildren:687 < RecyclerView.dispatchLayoutStep2:4645 < RecyclerView.dispatchLayout:4348 < RecyclerView.onLayout:4919 < View.layout:20672 < ViewGroup.layout:6194 < FrameLayout.layoutChildren:323 < FrameLayout.onLayout:261 < View.layout:20672 < ViewGroup.layout:6194 < LinearLayout.setChildFrame:1812 < LinearLayout.layoutVertical:1656 < LinearLayout.onLayout:1565 < View.layout:20672 < ViewGroup.layout:6194 < LinearLayout.setChildFrame:1812
+12-23 14:16:01.286  8218  8218 I DINGUS-TEST: row-bind Action
+12-23 14:16:01.355  8218  8250 I DINGUS-TEST: vod-categories movies 3 had 23 added 0 failed 0
+12-23 14:16:01.522  8218  9492 I DINGUS-TEST: title-logo Colour Bars Returns none
+12-23 14:16:01.625  8218  9492 I DINGUS-TEST: title-logo The Test Pattern none
+12-23 14:16:01.639  8218  8218 I DINGUS-TEST: browse-into rows
+12-23 14:16:01.648  8218  8218 I DINGUS-TEST: library-more movies 23
+12-23 14:16:01.699  8218  8218 I DINGUS-TEST: rows-set BrowseActivity.kt:336
+12-23 14:16:01.705  8218  9482 I DINGUS-TEST: chart trending movies 60
+12-23 14:16:01.820  8218  9492 I DINGUS-TEST: title-logo Drama 20 none
+12-23 14:16:01.836  8218  8218 I DINGUS-TEST: card-binds 13
+12-23 14:16:01.865  8218  9493 I DINGUS-TEST: title-logo A Very Long Sine Wave none
+12-23 14:16:01.888  8218  9493 I DINGUS-TEST: ratings A Very Long Sine Wave none
+12-23 14:16:01.970  8218  8218 I DINGUS-TEST: rows-set BrowseActivity.kt:336
+12-23 14:16:01.997  8218  8218 I DINGUS-TEST: focus rows
+12-23 14:16:02.000  8218  8218 I DINGUS-TEST: row-bind Recently added
+12-23 14:16:02.034  8218  8218 I DINGUS-TEST: row-bind Action
+12-23 14:16:02.141  8218  9492 I DINGUS-TEST: title-logo Drama 19 none
+12-23 14:16:02.504  8218  8218 I DINGUS-TEST: card-binds 13
+12-23 14:16:02.948  8218  9494 I DINGUS-TEST: chart top movies 200
+12-23 14:16:07.285  8218  8218 I DINGUS-TEST: card-bind-from RowsAdapter.access$countBind:58 < RowsAdapter$CardsAdapter.onBindViewHolder:249 < RowsAdapter$CardsAdapter.onBindViewHolder:172 < RecyclerView$Adapter.onBindViewHolder:7747 < RecyclerView$Adapter.bindViewHolder:7847 < RecyclerView$Recycler.tryBindViewHolderByDeadline:6646 < RecyclerView$Recycler.tryGetViewHolderForPositionByDeadline:6917 < RecyclerView$Recycler.getViewForPosition:6757 < RecyclerView$Recycler.getViewForPosition:6753 < LinearLayoutManager$LayoutState.next:2362 < LinearLayoutManager.layoutChunk:1662 < LinearLayoutManager.fill:1622 < LinearLayoutManager.scrollBy:1425 < LinearLayoutManager.scrollHorizontallyBy:1145 < RowLayoutManager.scrollHorizontallyBy:520 < RecyclerView.scrollStep:2047 < RecyclerView$ViewFlinger.run:5835 < Choreographer$CallbackRecord.run:949 < Choreographer.doCallbacks:761 < Choreographer.doFrame:693 < Choreographer$FrameDisplayEventReceiver.run:935 < Handler.handleCallback:873 < Handler.dispatchMessage:99 < Looper.loop:193 < ActivityThread.main:6669 < Method.invoke:-2 < RuntimeInit$MethodAndArgsCaller.run:493 < ZygoteInit.main:858
+12-23 14:16:07.410  8218  9515 I DINGUS-TEST: title-logo Drama 18 none
+12-23 14:16:07.612  8218  9494 I DINGUS-TEST: ratings Colour Bars Returns none
+12-23 14:16:07.785  8218  8218 I DINGUS-TEST: card-binds 1
+12-23 14:16:07.985  8218  8218 I DINGUS-TEST: account 0/2 online
+12-23 14:16:08.454  8218  8218 I DINGUS-TEST: detail-button ▶  Play
+12-23 14:16:08.549  8218  8218 I DINGUS-TEST: details Colour Bars Returns episodes 0
+12-23 14:16:08.549  8218  8218 I DINGUS-TEST: detail-button ▶  Play
+12-23 14:16:13.858  8218  8218 I DINGUS-TEST: vod-details Colour Bars Returns meta true plot true
+12-23 14:16:13.872  8218  8218 I DINGUS-TEST: vod-details Colour Bars Returns meta true plot true
+12-23 14:16:14.137  8218  8218 I DINGUS-TEST: video-decoder OMX.google.h264.decoder
+12-23 14:16:14.350  8218  8218 I DINGUS-TEST: vod-first-frame
+12-23 14:16:14.452  8218  8218 I DINGUS-TEST: vod-playing Colour Bars Returns
+12-23 14:16:18.341  8218  8218 I DINGUS-TEST: vod-skip 10
+12-23 14:16:18.508  8218  8218 I DINGUS-TEST: account 0/2 online
+12-23 14:16:18.791  8218  8218 I DINGUS-TEST: vod-skipped
+12-23 14:16:19.326  8218  8218 I DINGUS-TEST: vod-skip 10
+12-23 14:16:19.649  8218  8218 I DINGUS-TEST: vod-first-frame
+12-23 14:16:19.651  8218  8218 I DINGUS-TEST: vod-playing Colour Bars Returns
+12-23 14:16:19.777  8218  8218 I DINGUS-TEST: vod-skipped
+12-23 14:16:20.549  8218  8218 I DINGUS-TEST: vod-first-frame
+12-23 14:16:20.550  8218  8218 I DINGUS-TEST: vod-playing Colour Bars Returns
+12-23 14:16:21.153  8218  8218 I DINGUS-TEST: vod-skip 10
+12-23 14:16:21.605  8218  8218 I DINGUS-TEST: vod-skipped
+12-23 14:16:22.060  8218  8218 I DINGUS-TEST: vod-skip 10
+12-23 14:16:22.510  8218  8218 I DINGUS-TEST: vod-skipped
+12-23 14:16:22.878  8218  8218 I DINGUS-TEST: vod-skip 10
+12-23 14:16:23.205  8218  8218 I DINGUS-TEST: vod-first-frame
+12-23 14:16:23.208  8218  8218 I DINGUS-TEST: vod-playing Colour Bars Returns
+12-23 14:16:23.350  8218  8218 I DINGUS-TEST: vod-skipped
+12-23 14:16:23.658  8218  8218 I DINGUS-TEST: account 0/2 online
+12-23 14:16:24.098  8218  8218 I DINGUS-TEST: vod-first-frame
+12-23 14:16:24.100  8218  8218 I DINGUS-TEST: vod-playing Colour Bars Returns
+12-23 14:16:27.229  8218  8218 I DINGUS-TEST: account 0/2 online
+12-23 14:16:33.728  8218  8218 I DINGUS-TEST: account 0/2 online
+12-23 14:16:36.112  8218  8218 I DINGUS-TEST: focus bar
+12-23 14:16:37.298  8218  8218 I DINGUS-TEST: account 0/2 online
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: FATAL EXCEPTION: AsyncDvrDbTask-0
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: Process: com.android.tv, PID: 10623
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: java.lang.RuntimeException: An error occurred while executing doInBackground()
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: 	at android.os.AsyncTask$3.done(AsyncTask.java:354)
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: 	at java.util.concurrent.FutureTask.finishCompletion(FutureTask.java:383)
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: 	at java.util.concurrent.FutureTask.setException(FutureTask.java:252)
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: 	at java.util.concurrent.FutureTask.run(FutureTask.java:271)
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:764)
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: Caused by: android.database.sqlite.SQLiteException: no such column: failed_reason (code 1 SQLITE_ERROR): , while compiling: SELECT _id, priority, type, input_id, channel_id, program_id, program_title, start_time_utc_millis, end_time_utc_millis, season_number, episode_number, episode_title, program_description, program_long_description, program_poster_art_uri, program_thumbnail_uri, state, failed_reason, series_recording_id FROM schedules
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:903)
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:514)
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:588)
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:58)
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1408)
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: 	at android.database.sqlite.SQLiteQueryBuilder.query(SQLiteQueryBuilder.java:399)
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: 	at android.database.sqlite.SQLiteQueryBuilder.query(SQLiteQueryBuilder.java:294)
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: 	at com.android.tv.dvr.provider.DvrDatabaseHelper.query(DvrDatabaseHelper.java:276)
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: 	at com.android.tv.dvr.provider.AsyncDvrDbTask$AsyncDvrQueryScheduleTask.doInDvrBackground(AsyncDvrDbTask.java:128)
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: 	at com.android.tv.dvr.provider.AsyncDvrDbTask$AsyncDvrQueryScheduleTask.doInDvrBackground(AsyncDvrDbTask.java:115)
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: 	at com.android.tv.dvr.provider.AsyncDvrDbTask.doInBackground(AsyncDvrDbTask.java:65)
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: 	at android.os.AsyncTask$2.call(AsyncTask.java:333)
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: 	at java.util.concurrent.FutureTask.run(FutureTask.java:266)
+12-23 14:16:37.963 10623 10644 E AndroidRuntime: 	... 3 more
+12-23 14:16:38.287  8218  8218 I DINGUS-TEST: vod-pause
+12-23 14:16:43.628  8218  8218 I DINGUS-TEST: pause-screen Colour Bars Returns
+12-23 14:16:45.823  8218  8218 I DINGUS-TEST: vod-play
+12-23 14:16:45.824  8218  8218 I DINGUS-TEST: focus bar
+12-23 14:16:47.627  8218  8218 I DINGUS-TEST: detail-button ▶  Resume from 1:08
+12-23 14:16:48.139  8218  8218 I DINGUS-TEST: frame-rate back to 0
+12-23 14:16:51.317  8218  8218 I DINGUS-TEST: vod-details Colour Bars Returns meta true plot true
+12-23 14:16:51.324  8218  8218 I DINGUS-TEST: vod-details Colour Bars Returns meta true plot true
+12-23 14:16:52.174  8218  8218 I DINGUS-TEST: account offline The server answered 502
+12-23 14:16:54.403  8218  8218 I DINGUS-TEST: vod-error ERROR_CODE_IO_BAD_HTTP_STATUS
+12-23 14:16:55.906  8218  8218 I DINGUS-TEST: vod-details Colour Bars Returns meta true plot true
+12-23 14:16:55.906  8218  8218 I DINGUS-TEST: focus bar
+12-23 14:16:58.935  8218  8218 I DINGUS-TEST: vod-error ERROR_CODE_IO_BAD_HTTP_STATUS
+12-23 14:17:01.938  8218  8218 I DINGUS-TEST: vod-details Colour Bars Returns meta true plot true
+12-23 14:17:01.938  8218  8218 I DINGUS-TEST: focus bar
+12-23 14:17:02.183  8218  8218 I DINGUS-TEST: account offline The server answered 502
+12-23 14:17:04.963  8218  8218 I DINGUS-TEST: vod-error ERROR_CODE_IO_BAD_HTTP_STATUS
+12-23 14:17:04.968  8218  8218 I DINGUS-TEST: vod-waiting-for-connection
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: FATAL EXCEPTION: AsyncDvrDbTask-0
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: Process: com.android.tv, PID: 10862
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: java.lang.RuntimeException: An error occurred while executing doInBackground()
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: 	at android.os.AsyncTask$3.done(AsyncTask.java:354)
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: 	at java.util.concurrent.FutureTask.finishCompletion(FutureTask.java:383)
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: 	at java.util.concurrent.FutureTask.setException(FutureTask.java:252)
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: 	at java.util.concurrent.FutureTask.run(FutureTask.java:271)
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:764)
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: Caused by: android.database.sqlite.SQLiteException: no such column: failed_reason (code 1 SQLITE_ERROR): , while compiling: SELECT _id, priority, type, input_id, channel_id, program_id, program_title, start_time_utc_millis, end_time_utc_millis, season_number, episode_number, episode_title, program_description, program_long_description, program_poster_art_uri, program_thumbnail_uri, state, failed_reason, series_recording_id FROM schedules
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:903)
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:514)
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:588)
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:58)
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1408)
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: 	at android.database.sqlite.SQLiteQueryBuilder.query(SQLiteQueryBuilder.java:399)
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: 	at android.database.sqlite.SQLiteQueryBuilder.query(SQLiteQueryBuilder.java:294)
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: 	at com.android.tv.dvr.provider.DvrDatabaseHelper.query(DvrDatabaseHelper.java:276)
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: 	at com.android.tv.dvr.provider.AsyncDvrDbTask$AsyncDvrQueryScheduleTask.doInDvrBackground(AsyncDvrDbTask.java:128)
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: 	at com.android.tv.dvr.provider.AsyncDvrDbTask$AsyncDvrQueryScheduleTask.doInDvrBackground(AsyncDvrDbTask.java:115)
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: 	at com.android.tv.dvr.provider.AsyncDvrDbTask.doInBackground(AsyncDvrDbTask.java:65)
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: 	at android.os.AsyncTask$2.call(AsyncTask.java:333)
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: 	at java.util.concurrent.FutureTask.run(FutureTask.java:266)
+12-23 14:17:09.057 10862 10891 E AndroidRuntime: 	... 3 more
+12-23 14:17:09.973  8218  8218 I DINGUS-TEST: vod-connection-back after 1
+12-23 14:17:09.976  8218  8218 I DINGUS-TEST: vod-details Colour Bars Returns meta true plot true
+12-23 14:17:09.976  8218  8218 I DINGUS-TEST: focus bar
+12-23 14:17:10.157  8218  8218 I DINGUS-TEST: video-decoder OMX.google.h264.decoder
+12-23 14:17:11.074  8218  8218 I DINGUS-TEST: vod-first-frame
+12-23 14:17:11.112  8218  8218 I DINGUS-TEST: vod-playing Colour Bars Returns
+12-23 14:17:12.772  8218  8218 I DINGUS-TEST: detail-button ▶  Resume from 1:10
+12-23 14:17:13.203  8218  8218 I DINGUS-TEST: frame-rate back to 0
+12-23 14:17:15.122  8218  8218 I DINGUS-TEST: account 0/2 online
+12-23 14:17:15.852  8218  8218 I DINGUS-TEST: rows-set BrowseActivity.kt:336
+12-23 14:17:15.870  8218  8218 I DINGUS-TEST: focus rows
+12-23 14:17:15.872  8218  8218 I DINGUS-TEST: row-bind Continue watching
+12-23 14:17:15.894  8218  8218 I DINGUS-TEST: card-bind-from RowsAdapter.access$countBind:58 < RowsAdapter$CardsAdapter.onBindViewHolder:249 < RowsAdapter$CardsAdapter.onBindViewHolder:172 < RecyclerView$Adapter.onBindViewHolder:7747 < RecyclerView$Adapter.bindViewHolder:7847 < RecyclerView$Recycler.tryBindViewHolderByDeadline:6646 < RecyclerView$Recycler.tryGetViewHolderForPositionByDeadline:6917 < RecyclerView$Recycler.getViewForPosition:6757 < RecyclerView$Recycler.getViewForPosition:6753 < LinearLayoutManager$LayoutState.next:2362 < LinearLayoutManager.layoutChunk:1662 < LinearLayoutManager.fill:1622 < LinearLayoutManager.onLayoutChildren:687 < RecyclerView.dispatchLayoutStep2:4645 < RecyclerView.onMeasure:4022 < View.measure:23169 < ViewGroup.measureChildWithMargins:6749 < LinearLayout.measureChildBeforeLayout:1535 < LinearLayout.measureVertical:825 < LinearLayout.onMeasure:704 < View.measure:23169 < RecyclerView$LayoutManager.measureChildWithMargins:10210 < LinearLayoutManager.layoutChunk:1688 < LinearLayoutManager.fill:1622 < LinearLayoutManager.onLayoutChildren:687 < RecyclerView.dispatchLayoutStep2:4645 < RecyclerView.dispatchLayout:4348 < RecyclerView.onLayout:4919 < View.layout:20672 < ViewGroup.layout:6194 < FrameLayout.layoutChildren:323 < FrameLayout.onLayout:261 < View.layout:20672 < ViewGroup.layout:6194 < LinearLayout.setChildFrame:1812 < LinearLayout.layoutVertical:1656 < LinearLayout.onLayout:1565 < View.layout:20672 < ViewGroup.layout:6194 < LinearLayout.setChildFrame:1812
+12-23 14:17:15.896  8218  8218 I DINGUS-TEST: row-bind Recently added
+12-23 14:17:16.394  8218  8218 I DINGUS-TEST: card-binds 12
+12-23 14:17:17.987  8218  8218 I DINGUS-TEST: browse-panel shown
+12-23 14:17:18.020  8218  8218 I DINGUS-TEST: browse-category-focus 0
+12-23 14:17:20.139  8218  8218 I DINGUS-TEST: main-shown
+12-23 14:17:20.139  8218  8218 I DINGUS-TEST: guide-showing 2
+12-23 14:17:22.296  8218  8218 I DINGUS-TEST: key KEYCODE_BACK on GuideGrid/
+12-23 14:17:22.299  8218  8218 I DINGUS-TEST: category-focus UK: Entertainment
+12-23 14:17:22.299  8218  8218 I DINGUS-TEST: categories-open
+12-23 14:17:23.430  8218  8218 I DINGUS-TEST: key KEYCODE_DPAD_LEFT on TextView/UK: Entertainment
+12-23 14:17:23.432  8218  8218 I DINGUS-TEST: focus navGuide
+12-23 14:17:23.433  8218  8218 I DINGUS-TEST: menu-open
+12-23 14:17:23.454  8218  8218 I DINGUS-TEST: account 0/2 online
+12-23 14:17:25.606  8218  8218 I DINGUS-TEST: key KEYCODE_DPAD_DOWN on TextView/Live TV
+12-23 14:17:25.607  8218  8218 I DINGUS-TEST: focus navFilms
+12-23 14:17:25.607  8218  8218 I DINGUS-TEST: menu-row Films
+12-23 14:17:26.250  8218  8218 I DINGUS-TEST: key KEYCODE_DPAD_DOWN on TextView/Films
+12-23 14:17:26.251  8218  8218 I DINGUS-TEST: focus navShows
+12-23 14:17:26.251  8218  8218 I DINGUS-TEST: menu-row TV Shows
+12-23 14:17:26.906  8218  8218 I DINGUS-TEST: key KEYCODE_DPAD_CENTER on TextView/TV Shows
+12-23 14:17:26.909  8218  8218 I DINGUS-TEST: category-focus UK: Entertainment
+12-23 14:17:26.909  8218  8218 I DINGUS-TEST: menu-closed
+12-23 14:17:26.909  8218  8218 I DINGUS-TEST: focus sideMenu
+12-23 14:17:26.909  8218  8218 I DINGUS-TEST: focus grid
+12-23 14:17:26.913  8218  8218 I DINGUS-TEST: menu-go SHOWS
+12-23 14:17:27.038  8218  8218 I DINGUS-TEST: focus rows
+12-23 14:17:27.106  8218  8250 I DINGUS-TEST: progress Updating TV shows…
+12-23 14:17:27.144  8218  8250 I DINGUS-TEST: progress Saving…
+12-23 14:17:27.246  8218  8218 I DINGUS-TEST: notice-working Updating TV shows…
+12-23 14:17:27.246  8218  8218 I DINGUS-TEST: notice-retext Saving…
+12-23 14:17:27.246  8218  8218 I DINGUS-TEST: notice-working Saving…
+12-23 14:17:27.247  8218  8218 I DINGUS-TEST: browse-cat Featured 0
+12-23 14:17:27.247  8218  8218 I DINGUS-TEST: library series 2
+12-23 14:17:27.346  8218  8218 I DINGUS-TEST: account 0/2 online
+12-23 14:17:27.347  8218  8218 I DINGUS-TEST: rows-set BrowseActivity.kt:336
+12-23 14:17:27.358  8218 11111 I DINGUS-TEST: vod-categories series 1 had 2 added 0 failed 0
+12-23 14:17:27.364  8218  8218 I DINGUS-TEST: row-bind Recently added
+12-23 14:17:27.369  8218  8218 I DINGUS-TEST: card-bind-from RowsAdapter.access$countBind:58 < RowsAdapter$CardsAdapter.onBindViewHolder:249 < RowsAdapter$CardsAdapter.onBindViewHolder:172 < RecyclerView$Adapter.onBindViewHolder:7747 < RecyclerView$Adapter.bindViewHolder:7847 < RecyclerView$Recycler.tryBindViewHolderByDeadline:6646 < RecyclerView$Recycler.tryGetViewHolderForPositionByDeadline:6917 < RecyclerView$Recycler.getViewForPosition:6757 < RecyclerView$Recycler.getViewForPosition:6753 < LinearLayoutManager$LayoutState.next:2362 < LinearLayoutManager.layoutChunk:1662 < LinearLayoutManager.fill:1622 < LinearLayoutManager.onLayoutChildren:687 < RecyclerView.dispatchLayoutStep2:4645 < RecyclerView.onMeasure:4022 < View.measure:23169 < ViewGroup.measureChildWithMargins:6749 < LinearLayout.measureChildBeforeLayout:1535 < LinearLayout.measureVertical:825 < LinearLayout.onMeasure:704 < View.measure:23169 < RecyclerView$LayoutManager.measureChildWithMargins:10210 < LinearLayoutManager.layoutChunk:1688 < LinearLayoutManager.fill:1622 < LinearLayoutManager.onLayoutChildren:687 < RecyclerView.dispatchLayoutStep2:4645 < RecyclerView.dispatchLayout:4348 < RecyclerView.onLayout:4919 < View.layout:20672 < ViewGroup.layout:6194 < FrameLayout.layoutChildren:323 < FrameLayout.onLayout:261 < View.layout:20672 < ViewGroup.layout:6194 < LinearLayout.setChildFrame:1812 < LinearLayout.layoutVertical:1656 < LinearLayout.onLayout:1565 < View.layout:20672 < ViewGroup.layout:6194 < LinearLayout.setChildFrame:1812
+12-23 14:17:27.374  8218  8218 I DINGUS-TEST: row-bind Drama
+12-23 14:17:27.459  8218  8218 I DINGUS-TEST: browse-into rows
+12-23 14:17:27.526  8218 11113 I DINGUS-TEST: title-logo The Calibration none
+12-23 14:17:27.562  8218  8250 I DINGUS-TEST: chart trending series 60
+12-23 14:17:27.727  8218  8250 I DINGUS-TEST: ratings Signal Lost none
+12-23 14:17:27.734  8218 11110 I DINGUS-TEST: title-logo Signal Lost none
+12-23 14:17:27.786  8218  8218 I DINGUS-TEST: rows-set BrowseActivity.kt:336
+12-23 14:17:27.806  8218  8218 I DINGUS-TEST: focus rows
+12-23 14:17:27.806  8218  8218 I DINGUS-TEST: row-bind Recently added
+12-23 14:17:27.809  8218  8218 I DINGUS-TEST: row-bind Drama
+12-23 14:17:27.978  8218  8218 I DINGUS-TEST: card-binds 8
+12-23 14:17:28.538  8218 11111 I DINGUS-TEST: chart top series 200
+12-23 14:17:28.570  8218  8218 I DINGUS-TEST: rows-set BrowseActivity.kt:336
+12-23 14:17:32.534  8218 11110 I DINGUS-TEST: ratings The Calibration none
+12-23 14:17:33.382  8218  8218 I DINGUS-TEST: detail-button ▶  Play S1 E1
+12-23 14:17:33.603  8218  8218 I DINGUS-TEST: details The Calibration episodes 4
+12-23 14:17:33.604  8218  8218 I DINGUS-TEST: detail-button ▶  Play S1 E1
+12-23 14:17:40.661  8218  8218 I DINGUS-TEST: focus episodeCard
+12-23 14:17:40.683  8218  8218 I DINGUS-TEST: episode-reveal 42
+12-23 14:17:42.829  8218  8218 I DINGUS-TEST: focus episodeCard
+12-23 14:17:42.836  8218  8218 I DINGUS-TEST: episode-reveal 0
+12-23 14:17:45.362  8218  8218 I DINGUS-TEST: focus episodeCard
+12-23 14:17:45.379  8218  8218 I DINGUS-TEST: episode-reveal 0
+12-23 14:17:48.882  8218  8218 I DINGUS-TEST: focus play
+12-23 14:17:50.496  8218  8218 I DINGUS-TEST: vod-details The Calibration meta true plot true
+12-23 14:17:50.504  8218  8218 I DINGUS-TEST: vod-details The Calibration meta true plot true
+12-23 14:17:50.724  8218  8218 I DINGUS-TEST: video-decoder OMX.google.h264.decoder
+12-23 14:17:50.951  8218  8218 I DINGUS-TEST: vod-first-frame
+12-23 14:17:50.956  8218  8218 I DINGUS-TEST: vod-playing The Calibration  ·  S1 E1  Part 1
+12-23 14:17:55.005  8218  8218 I DINGUS-TEST: account 0/2 online
+12-23 14:17:55.088  8218  8218 I DINGUS-TEST: focus bar
+12-23 14:17:55.102  8218  8218 I DINGUS-TEST: focus btnTracks
+12-23 14:17:57.191  8218  8218 I DINGUS-TEST: focus btnRestart
+12-23 14:17:58.717  8218  8218 I DINGUS-TEST: focus btnEpisodes
+12-23 14:18:01.326  8218  8218 I DINGUS-TEST: focus bar
+12-23 14:18:02.606  8218  8218 I DINGUS-TEST: focus btnTracks
+12-23 14:18:03.979  8218  8218 I DINGUS-TEST: focus btnRestart
+12-23 14:18:05.068  8218  8218 I DINGUS-TEST: account 0/2 online
+12-23 14:18:05.649  8218  8218 I DINGUS-TEST: focus btnEpisodes
+12-23 14:18:06.808  8218  8218 I DINGUS-TEST: vod-episodes 4
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: FATAL EXCEPTION: AsyncDvrDbTask-0
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: Process: com.android.tv, PID: 11865
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: java.lang.RuntimeException: An error occurred while executing doInBackground()
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: 	at android.os.AsyncTask$3.done(AsyncTask.java:354)
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: 	at java.util.concurrent.FutureTask.finishCompletion(FutureTask.java:383)
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: 	at java.util.concurrent.FutureTask.setException(FutureTask.java:252)
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: 	at java.util.concurrent.FutureTask.run(FutureTask.java:271)
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:764)
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: Caused by: android.database.sqlite.SQLiteException: no such column: failed_reason (code 1 SQLITE_ERROR): , while compiling: SELECT _id, priority, type, input_id, channel_id, program_id, program_title, start_time_utc_millis, end_time_utc_millis, season_number, episode_number, episode_title, program_description, program_long_description, program_poster_art_uri, program_thumbnail_uri, state, failed_reason, series_recording_id FROM schedules
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:903)
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:514)
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:588)
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:58)
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1408)
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: 	at android.database.sqlite.SQLiteQueryBuilder.query(SQLiteQueryBuilder.java:399)
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: 	at android.database.sqlite.SQLiteQueryBuilder.query(SQLiteQueryBuilder.java:294)
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: 	at com.android.tv.dvr.provider.DvrDatabaseHelper.query(DvrDatabaseHelper.java:276)
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: 	at com.android.tv.dvr.provider.AsyncDvrDbTask$AsyncDvrQueryScheduleTask.doInDvrBackground(AsyncDvrDbTask.java:128)
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: 	at com.android.tv.dvr.provider.AsyncDvrDbTask$AsyncDvrQueryScheduleTask.doInDvrBackground(AsyncDvrDbTask.java:115)
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: 	at com.android.tv.dvr.provider.AsyncDvrDbTask.doInBackground(AsyncDvrDbTask.java:65)
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: 	at android.os.AsyncTask$2.call(AsyncTask.java:333)
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: 	at java.util.concurrent.FutureTask.run(FutureTask.java:266)
+12-23 14:18:09.289 11865 11885 E AndroidRuntime: 	... 3 more
+12-23 14:18:11.167  8218  8218 I DINGUS-TEST: focus bar
+12-23 14:18:14.185  8218  8218 I DINGUS-TEST: detail-button ▶  Play S1 E1
+12-23 14:18:14.737  8218  8218 I DINGUS-TEST: frame-rate back to 0
+12-23 14:18:18.669 12071 12071 I DINGUS-TEST: main-shown
+12-23 14:18:18.782 12071 12071 I DINGUS-TEST: focus grid
+12-23 14:18:18.798 12071 12071 I DINGUS-TEST: account 0/2 online
+12-23 14:18:18.828 12071 12071 I DINGUS-TEST: guide-filled 2
+12-23 14:18:18.828 12071 12071 I DINGUS-TEST: guide-listings 0
+12-23 14:18:19.588 12071 12071 I DINGUS-TEST: detail-button ▶  Play S1 E1
+12-23 14:18:19.588 12071 12071 I DINGUS-TEST: details-saved Signal Lost
+12-23 14:18:19.619 12071 12071 I DINGUS-TEST: details Signal Lost episodes 4
+12-23 14:18:19.619 12071 12071 I DINGUS-TEST: detail-button ▶  Play S1 E1
+12-23 14:18:21.676 12071 12071 I DINGUS-TEST: focus episodeCard
+12-23 14:18:21.689 12071 12071 I DINGUS-TEST: episode-reveal 42
+12-23 14:18:22.647 12071 12071 I DINGUS-TEST: focus episodeCard
+12-23 14:18:22.654 12071 12071 I DINGUS-TEST: episode-reveal 0
+12-23 14:18:23.942 12071 12071 I DINGUS-TEST: vod-details Signal Lost meta true plot true
+12-23 14:18:23.966 12071 12071 I DINGUS-TEST: vod-details Signal Lost meta true plot true
+12-23 14:18:24.576 12071 12071 I DINGUS-TEST: video-decoder OMX.google.h264.decoder
+12-23 14:18:24.717 12071 12071 I DINGUS-TEST: vod-first-frame
+12-23 14:18:24.719 12071 12071 I DINGUS-TEST: vod-playing Signal Lost  ·  S1 E2  Part 2
+12-23 14:18:28.059 12071 12071 I DINGUS-TEST: detail-button ▶  Play S1 E1
+12-23 14:18:28.503 12071 12071 I DINGUS-TEST: frame-rate back to 0
+12-23 14:18:28.728 12071 12071 I DINGUS-TEST: account 0/2 online
+12-23 14:18:31.151 12071 12071 I DINGUS-TEST: main-shown
+12-23 14:18:31.151 12071 12071 I DINGUS-TEST: guide-showing 2
+12-23 14:18:32.575 12071 12071 I DINGUS-TEST: account 0/2 online
+12-23 14:18:33.198 12071 12071 I DINGUS-TEST: main-shown
+12-23 14:18:33.198 12071 12071 I DINGUS-TEST: guide-showing 2
+12-23 14:18:33.458 12071 12071 I DINGUS-TEST: search-focus query
+12-23 14:18:33.462 12071 12071 I DINGUS-TEST: rows-set SearchActivity.kt:316
+12-23 14:18:33.594 12071 12071 I DINGUS-TEST: rows-set SearchActivity.kt:185
+12-23 14:18:33.600 12071 12071 I DINGUS-TEST: search "test" 7
+12-23 14:18:33.630 12071 12071 I DINGUS-TEST: row-bind Live now
+12-23 14:18:33.646 12071 12071 I DINGUS-TEST: card-bind-from RowsAdapter.access$countBind:58 < RowsAdapter$CardsAdapter.onBindViewHolder:249 < RowsAdapter$CardsAdapter.onBindViewHolder:172 < RecyclerView$Adapter.onBindViewHolder:7747 < RecyclerView$Adapter.bindViewHolder:7847 < RecyclerView$Recycler.tryBindViewHolderByDeadline:6646 < RecyclerView$Recycler.tryGetViewHolderForPositionByDeadline:6917 < RecyclerView$Recycler.getViewForPosition:6757 < RecyclerView$Recycler.getViewForPosition:6753 < LinearLayoutManager$LayoutState.next:2362 < LinearLayoutManager.layoutChunk:1662 < LinearLayoutManager.fill:1622 < LinearLayoutManager.onLayoutChildren:687 < RecyclerView.dispatchLayoutStep2:4645 < RecyclerView.onMeasure:4022 < View.measure:23169 < ViewGroup.measureChildWithMargins:6749 < LinearLayout.measureChildBeforeLayout:1535 < LinearLayout.measureVertical:825 < LinearLayout.onMeasure:704 < View.measure:23169 < RecyclerView$LayoutManager.measureChildWithMargins:10210 < LinearLayoutManager.layoutChunk:1688 < LinearLayoutManager.fill:1622 < LinearLayoutManager.onLayoutChildren:687 < RecyclerView.dispatchLayoutStep2:4645 < RecyclerView.dispatchLayout:4348 < RecyclerView.onLayout:4919 < View.layout:20672 < ViewGroup.layout:6194 < LinearLayout.setChildFrame:1812 < LinearLayout.layoutVertical:1656 < LinearLayout.onLayout:1565 < View.layout:20672 < ViewGroup.layout:6194 < LinearLayout.setChildFrame:1812 < LinearLayout.layoutHorizontal:1801 < LinearLayout.onLayout:1567 < View.layout:20672 < ViewGroup.layout:6194
+12-23 14:18:33.663 12071 12071 I DINGUS-TEST: row-bind Films
+12-23 14:18:34.142 12071 12071 I DINGUS-TEST: card-binds 5
+12-23 14:18:38.736 12071 12071 I DINGUS-TEST: account 0/2 online
+12-23 14:18:39.553 12071 12071 I DINGUS-TEST: search-typing
+12-23 14:18:41.938 12071 12071 I DINGUS-TEST: search-typing-done
+12-23 14:18:41.939 12071 12071 I DINGUS-TEST: focus topResult
+12-23 14:18:42.582 12071 12071 I DINGUS-TEST: account 0/2 online
+12-23 14:18:43.668 12071 12071 I DINGUS-TEST: main-shown
+12-23 14:18:43.668 12071 12071 I DINGUS-TEST: guide-showing 2
+12-23 14:18:43.853 12071 12071 I DINGUS-TEST: rows-set SearchActivity.kt:185
+12-23 14:18:43.860 12071 12071 I DINGUS-TEST: rows-set SearchActivity.kt:316
+12-23 14:18:43.912 12071 12071 I DINGUS-TEST: rows-set SearchActivity.kt:316
+12-23 14:18:43.912 12071 12071 I DINGUS-TEST: search-focus query
+12-23 14:18:43.963 12071 12071 I DINGUS-TEST: rows-set SearchActivity.kt:316
+12-23 14:18:47.980 12071 12071 I DINGUS-TEST: search-key left focus=SearchBox/query typing=false menu=false
+12-23 14:18:47.984 12071 12071 I DINGUS-TEST: focus navSearch
+12-23 14:18:47.985 12071 12071 I DINGUS-TEST: menu-open
+12-23 14:18:47.992 12071 12071 I DINGUS-TEST: account 0/2 online
+12-23 14:18:49.658 12071 12071 I DINGUS-TEST: focus navShows
+12-23 14:18:49.659 12071 12071 I DINGUS-TEST: menu-row TV Shows
+12-23 14:18:50.606 12071 12071 I DINGUS-TEST: focus navSearch
+12-23 14:18:50.606 12071 12071 I DINGUS-TEST: menu-row Search
+12-23 14:18:51.544 12071 12071 I DINGUS-TEST: focus settings
+12-23 14:18:51.544 12071 12071 I DINGUS-TEST: menu-row Settings
+12-23 14:18:52.496 12071 12071 I DINGUS-TEST: focus query
+12-23 14:18:52.497 12071 12071 I DINGUS-TEST: menu-closed
+12-23 14:18:53.617 12071 12071 I DINGUS-TEST: intro-shown
+12-23 14:18:53.628 12071 12071 I DINGUS-TEST: home-shown
+12-23 14:18:53.638 12071 12071 I DINGUS-TEST: home-focus rows
+12-23 14:18:53.638 12071 12071 I DINGUS-TEST: focus rows
+12-23 14:18:53.748 12071 12071 I DINGUS-TEST: account 0/2 online
+12-23 14:18:53.780 12071 12124 I DINGUS-TEST: new-episodes 0
+12-23 14:18:53.799 12071 12071 I DINGUS-TEST: because 0
+12-23 14:18:53.802 12071 12071 I DINGUS-TEST: rows-set HomeActivity.kt:516
+12-23 14:18:53.803 12071 12071 I DINGUS-TEST: home-loading-done
+12-23 14:18:53.803 12071 12071 I DINGUS-TEST: home rows 4 slides 2
+12-23 14:18:53.804 12071 12071 I DINGUS-TEST: home-loading-gone
+12-23 14:18:53.813 12071 12071 I DINGUS-TEST: home-feature 1/2 Colour Bars Returns
+12-23 14:18:53.815 12071 12071 I DINGUS-TEST: row-bind Continue watching
+12-23 14:18:53.820 12071 12071 I DINGUS-TEST: card-bind-from RowsAdapter.access$countBind:58 < RowsAdapter$CardsAdapter.onBindViewHolder:249 < RowsAdapter$CardsAdapter.onBindViewHolder:172 < RecyclerView$Adapter.onBindViewHolder:7747 < RecyclerView$Adapter.bindViewHolder:7847 < RecyclerView$Recycler.tryBindViewHolderByDeadline:6646 < RecyclerView$Recycler.tryGetViewHolderForPositionByDeadline:6917 < RecyclerView$Recycler.getViewForPosition:6757 < RecyclerView$Recycler.getViewForPosition:6753 < LinearLayoutManager$LayoutState.next:2362 < LinearLayoutManager.layoutChunk:1662 < LinearLayoutManager.fill:1622 < LinearLayoutManager.onLayoutChildren:687 < RecyclerView.dispatchLayoutStep2:4645 < RecyclerView.onMeasure:4022 < View.measure:23169 < ViewGroup.measureChildWithMargins:6749 < LinearLayout.measureChildBeforeLayout:1535 < LinearLayout.measureVertical:825 < LinearLayout.onMeasure:704 < View.measure:23169 < RecyclerView$LayoutManager.measureChildWithMargins:10210 < LinearLayoutManager.layoutChunk:1688 < LinearLayoutManager.fill:1622 < LinearLayoutManager.onLayoutChildren:687 < RecyclerView.dispatchLayoutStep2:4645 < RecyclerView.dispatchLayout:4348 < RecyclerView.onLayout:4919 < View.layout:20672 < ViewGroup.layout:6194 < LinearLayout.setChildFrame:1812 < LinearLayout.layoutVertical:1656 < LinearLayout.onLayout:1565 < View.layout:20672 < ViewGroup.layout:6194 < FrameLayout.layoutChildren:323 < FrameLayout.onLayout:261 < View.layout:20672 < ViewGroup.layout:6194 < FrameLayout.layoutChildren:323
+12-23 14:18:53.846 12071 12071 I DINGUS-TEST: row-bind Channels
+12-23 14:18:53.854 12071 12071 I DINGUS-TEST: home-focus row 0 heroWatch
+12-23 14:18:53.854 12071 12071 I DINGUS-TEST: focus heroWatch
+12-23 14:18:54.320 12071 12071 I DINGUS-TEST: card-binds 6
+12-23 14:18:58.979 12071 12071 I DINGUS-TEST: home-focus row 1 ?
+12-23 14:18:58.980 12071 12071 I DINGUS-TEST: row-land 1 title 0
+12-23 14:18:58.980 12071 12071 I DINGUS-TEST: home-down 1
+12-23 14:18:58.987 12071 12071 I DINGUS-TEST: row-bind Recently added films
+12-23 14:18:58.994 12071 12071 I DINGUS-TEST: card-bind-from RowsAdapter.access$countBind:58 < RowsAdapter$CardsAdapter.onBindViewHolder:249 < RowsAdapter$CardsAdapter.onBindViewHolder:172 < RecyclerView$Adapter.onBindViewHolder:7747 < RecyclerView$Adapter.bindViewHolder:7847 < RecyclerView$Recycler.tryBindViewHolderByDeadline:6646 < RecyclerView$Recycler.tryGetViewHolderForPositionByDeadline:6917 < GapWorker.prefetchPositionWithDeadline:288 < GapWorker.prefetchInnerRecyclerViewWithDeadline:335 < GapWorker.flushTaskWithDeadline:351 < GapWorker.flushTasksWithDeadline:361 < GapWorker.prefetch:368 < GapWorker.run:399 < Handler.handleCallback:873 < Handler.dispatchMessage:99 < Looper.loop:193 < ActivityThread.main:6669 < Method.invoke:-2 < RuntimeInit$MethodAndArgsCaller.run:493 < ZygoteInit.main:858
+12-23 14:18:59.093 12071 12071 I DINGUS-TEST: row-bind Recently added TV shows
+12-23 14:18:59.574 12071 12071 I DINGUS-TEST: card-binds 13
+12-23 14:19:00.501 12071 12071 I DINGUS-TEST: card-binds 3
+12-23 14:19:02.396 12071 12071 I DINGUS-TEST: home-focus row 2 ?
+12-23 14:19:02.397 12071 12071 I DINGUS-TEST: row-land 2 title 0
+12-23 14:19:02.397 12071 12071 I DINGUS-TEST: home-down 2
+12-23 14:19:04.591 12071 12071 I DINGUS-TEST: home-focus row 1 ?
+12-23 14:19:04.592 12071 12071 I DINGUS-TEST: row-land 1 title 0
+12-23 14:19:06.741 12071 12071 I DINGUS-TEST: home-focus row 0 heroWatch
+12-23 14:19:06.741 12071 12071 I DINGUS-TEST: focus heroWatch
+12-23 14:19:07.904 12071 12071 I DINGUS-TEST: home-focus navHome
+12-23 14:19:07.904 12071 12071 I DINGUS-TEST: focus navHome
+12-23 14:19:07.905 12071 12071 I DINGUS-TEST: menu-open
+12-23 14:19:07.912 12071 12071 I DINGUS-TEST: account 0/2 online
+12-23 14:19:09.811 12071 12071 I DINGUS-TEST: home-focus navGuide
+12-23 14:19:09.811 12071 12071 I DINGUS-TEST: focus navGuide
+12-23 14:19:09.811 12071 12071 I DINGUS-TEST: menu-row Live TV
+12-23 14:19:10.462 12071 12071 I DINGUS-TEST: home-focus navFilms
+12-23 14:19:10.462 12071 12071 I DINGUS-TEST: focus navFilms
+12-23 14:19:10.462 12071 12071 I DINGUS-TEST: menu-row Films
+12-23 14:19:11.136 12071 12071 I DINGUS-TEST: home-focus row 0 heroWatch
+12-23 14:19:11.136 12071 12071 I DINGUS-TEST: focus heroWatch
+12-23 14:19:11.136 12071 12071 I DINGUS-TEST: menu-closed
+12-23 14:19:11.151 12071 12071 I DINGUS-TEST: menu-go FILMS
+12-23 14:19:11.307 12071 12071 I DINGUS-TEST: browse-cat Featured 0
+12-23 14:19:11.307 12071 12071 I DINGUS-TEST: library movies 23
+12-23 14:19:11.335 12071 12071 I DINGUS-TEST: focus rows
+12-23 14:19:11.375 12071 12071 I DINGUS-TEST: rows-set BrowseActivity.kt:336
+12-23 14:19:11.377 12071 12071 I DINGUS-TEST: row-bind Continue watching
+12-23 14:19:11.389 12071 12071 I DINGUS-TEST: card-bind-from RowsAdapter.access$countBind:58 < RowsAdapter$CardsAdapter.onBindViewHolder:249 < RowsAdapter$CardsAdapter.onBindViewHolder:172 < RecyclerView$Adapter.onBindViewHolder:7747 < RecyclerView$Adapter.bindViewHolder:7847 < RecyclerView$Recycler.tryBindViewHolderByDeadline:6646 < RecyclerView$Recycler.tryGetViewHolderForPositionByDeadline:6917 < RecyclerView$Recycler.getViewForPosition:6757 < RecyclerView$Recycler.getViewForPosition:6753 < LinearLayoutManager$LayoutState.next:2362 < LinearLayoutManager.layoutChunk:1662 < LinearLayoutManager.fill:1622 < LinearLayoutManager.onLayoutChildren:687 < RecyclerView.dispatchLayoutStep2:4645 < RecyclerView.onMeasure:4022 < View.measure:23169 < ViewGroup.measureChildWithMargins:6749 < LinearLayout.measureChildBeforeLayout:1535 < LinearLayout.measureVertical:825 < LinearLayout.onMeasure:704 < View.measure:23169 < RecyclerView$LayoutManager.measureChildWithMargins:10210 < LinearLayoutManager.layoutChunk:1688 < LinearLayoutManager.fill:1622 < LinearLayoutManager.onLayoutChildren:687 < RecyclerView.dispatchLayoutStep2:4645 < RecyclerView.dispatchLayout:4348 < RecyclerView.onLayout:4919 < View.layout:20672 < ViewGroup.layout:6194 < FrameLayout.layoutChildren:323 < FrameLayout.onLayout:261 < View.layout:20672 < ViewGroup.layout:6194 < LinearLayout.setChildFrame:1812 < LinearLayout.layoutVertical:1656 < LinearLayout.onLayout:1565 < View.layout:20672 < ViewGroup.layout:6194 < LinearLayout.setChildFrame:1812
+12-23 14:19:11.393 12071 12071 I DINGUS-TEST: row-bind Recently added
+12-23 14:19:11.625 12071 12071 I DINGUS-TEST: browse-into rows
+12-23 14:19:11.891 12071 12071 I DINGUS-TEST: card-binds 12
+12-23 14:19:23.711 12071 12071 I DINGUS-TEST: row-land 1 title 0
+12-23 14:19:23.718 12071 12071 I DINGUS-TEST: row-bind Action
+12-23 14:19:23.722 12071 12071 I DINGUS-TEST: card-bind-from RowsAdapter.access$countBind:58 < RowsAdapter$CardsAdapter.onBindViewHolder:249 < RowsAdapter$CardsAdapter.onBindViewHolder:172 < RecyclerView$Adapter.onBindViewHolder:7747 < RecyclerView$Adapter.bindViewHolder:7847 < RecyclerView$Recycler.tryBindViewHolderByDeadline:6646 < RecyclerView$Recycler.tryGetViewHolderForPositionByDeadline:6917 < RecyclerView$Recycler.getViewForPosition:6757 < RecyclerView$Recycler.getViewForPosition:6753 < LinearLayoutManager$LayoutState.next:2362 < LinearLayoutManager.layoutChunk:1662 < LinearLayoutManager.fill:1622 < LinearLayoutManager.onLayoutChildren:687 < RecyclerView.dispatchLayoutStep2:4645 < RecyclerView.dispatchLayout:4348 < RecyclerView.onLayout:4919 < View.layout:20672 < ViewGroup.layout:6194 < LinearLayout.setChildFrame:1812 < LinearLayout.layoutVertical:1656 < LinearLayout.onLayout:1565 < View.layout:20672 < ViewGroup.layout:6194 < RecyclerView$LayoutManager.layoutDecoratedWithMargins:10407 < LinearLayoutManager.layoutChunk:1720 < LinearLayoutManager.fill:1622 < LinearLayoutManager.scrollBy:1425 < LinearLayoutManager.scrollVerticallyBy:1158 < RowsLayoutManager.scrollVerticallyBy:348 < RecyclerView.scrollStep:2050 < RecyclerView$ViewFlinger.run:5835 < Choreographer$CallbackRecord.run:949 < Choreographer.doCallbacks:761 < Choreographer.doFrame:693 < Choreographer$FrameDisplayEventReceiver.run:935 < Handler.handleCallback:873 < Handler.dispatchMessage:99 < Looper.loop:193 < ActivityThread.main:6669 < Method.invoke:-2
+12-23 14:19:24.228 12071 12071 I DINGUS-TEST: card-binds 2
+12-23 14:19:25.646 12071 12071 I DINGUS-TEST: card-binds 1
+12-23 14:19:26.046 12071 12666 I DINGUS-TEST: title-logo Drama 17 none
+12-23 14:19:26.355 12071 12123 I DINGUS-TEST: ratings The Test Pattern none
+12-23 14:19:26.538 12071 12071 I DINGUS-TEST: card-binds 1
+12-23 14:19:26.845 12071 12071 I DINGUS-TEST: card-bind-from RowsAdapter.access$countBind:58 < RowsAdapter$CardsAdapter.onBindViewHolder:249 < RowsAdapter$CardsAdapter.onBindViewHolder:172 < RecyclerView$Adapter.onBindViewHolder:7747 < RecyclerView$Adapter.bindViewHolder:7847 < RecyclerView$Recycler.tryBindViewHolderByDeadline:6646 < RecyclerView$Recycler.tryGetViewHolderForPositionByDeadline:6917 < GapWorker.prefetchPositionWithDeadline:288 < GapWorker.flushTaskWithDeadline:345 < GapWorker.flushTasksWithDeadline:361 < GapWorker.prefetch:368 < GapWorker.run:399 < Handler.handleCallback:873 < Handler.dispatchMessage:99 < Looper.loop:193 < ActivityThread.main:6669 < Method.invoke:-2 < RuntimeInit$MethodAndArgsCaller.run:493 < ZygoteInit.main:858
+12-23 14:19:26.846 12071 12071 I DINGUS-TEST: row-bind Comedy
+12-23 14:19:26.922 12071 12678 I DINGUS-TEST: title-logo Drama 16 none
+12-23 14:19:27.346 12071 12071 I DINGUS-TEST: card-binds 2
+12-23 14:19:27.374 12071 12123 I DINGUS-TEST: ratings Drama 20 
+12-23 14:19:28.002 12071 12688 I DINGUS-TEST: title-logo Drama 15 none
+12-23 14:19:28.193 12071 12111 I DINGUS-TEST: ratings Drama 19 
+12-23 14:19:28.288 12071 12071 I DINGUS-TEST: card-binds 1
+12-23 14:19:29.050 12071 12700 I DINGUS-TEST: title-logo Drama 14 found
+12-23 14:19:29.277 12071 12111 I DINGUS-TEST: ratings Drama 18 
+12-23 14:19:29.318 12071 12071 I DINGUS-TEST: card-binds 1
+12-23 14:19:29.930 12071 12713 I DINGUS-TEST: title-logo Drama 13 none
+12-23 14:19:30.162 12071 12111 I DINGUS-TEST: ratings Drama 17 none
+12-23 14:19:30.221 12071 12071 I DINGUS-TEST: card-binds 1
+12-23 14:19:36.848 12071 12071 I DINGUS-TEST: row-land 0 title 0
+12-23 14:19:38.206 12071 12071 I DINGUS-TEST: row-land 1 title 0
+12-23 14:19:39.575 12071 12071 I DINGUS-TEST: row-land 2 title 0
+12-23 14:19:42.939 12071 12071 I DINGUS-TEST: browse-panel shown
+12-23 14:19:42.970 12071 12071 I DINGUS-TEST: browse-category-focus 0
+12-23 14:19:45.050 12071 12071 I DINGUS-TEST: browse-cat All films 23
+12-23 14:19:46.137 12071 12071 I DINGUS-TEST: browse-cat Recently added 23
+12-23 14:19:47.174 12071 12071 I DINGUS-TEST: browse-cat Action 2
+12-23 14:19:47.216 12071 12111 I DINGUS-TEST: category-check movies 10 had 2 provider 2
+12-23 14:19:48.223 12071 12071 I DINGUS-TEST: browse-cat Comedy 1
+12-23 14:19:48.228 12071 12111 I DINGUS-TEST: category-check movies 11 had 1 provider 1
+12-23 14:19:49.291 12071 12071 I DINGUS-TEST: browse-cat Drama 21
+12-23 14:19:49.341 12071 12111 I DINGUS-TEST: category-check movies 12 had 21 provider 21
+12-23 14:19:50.376 12071 12071 I DINGUS-TEST: browse-cat Comedy 1
+12-23 14:19:51.417 12071 12071 I DINGUS-TEST: browse-cat Action 2
+12-23 14:19:52.491 12071 12071 I DINGUS-TEST: browse-cat Recently added 23
+12-23 14:19:53.357 12071 12071 I DINGUS-TEST: browse-panel hidden
+12-23 14:19:53.358 12071 12071 I DINGUS-TEST: browse-into grid
+12-23 14:19:55.221 12071 12071 I DINGUS-TEST: grid-step 5
+12-23 14:19:55.230 12071 12071 I DINGUS-TEST: row-bind Drama
+12-23 14:19:55.231 12071 12071 I DINGUS-TEST: card-bind-from RowsAdapter.access$countBind:58 < RowsAdapter$CardsAdapter.onBindViewHolder:249 < RowsAdapter$CardsAdapter.onBindViewHolder:172 < RecyclerView$Adapter.onBindViewHolder:7747 < RecyclerView$Adapter.bindViewHolder:7847 < RecyclerView$Recycler.tryBindViewHolderByDeadline:6646 < RecyclerView$Recycler.tryGetViewHolderForPositionByDeadline:6917 < GapWorker.prefetchPositionWithDeadline:288 < GapWorker.prefetchInnerRecyclerViewWithDeadline:335 < GapWorker.flushTaskWithDeadline:351 < GapWorker.flushTasksWithDeadline:361 < GapWorker.prefetch:368 < GapWorker.run:399 < Handler.handleCallback:873 < Handler.dispatchMessage:99 < Looper.loop:193 < ActivityThread.main:6669 < Method.invoke:-2 < RuntimeInit$MethodAndArgsCaller.run:493 < ZygoteInit.main:858
+12-23 14:19:55.730 12071 12071 I DINGUS-TEST: card-binds 6
+12-23 14:19:56.188 12071 12071 I DINGUS-TEST: grid-step 10
+12-23 14:19:57.121 12071 12071 I DINGUS-TEST: grid-step 15
+12-23 14:19:58.989 12071 12071 I DINGUS-TEST: grid-step 10
+12-23 14:20:00.655 12071 12071 I DINGUS-TEST: browse-panel shown
+12-23 14:20:00.655 12071 12071 I DINGUS-TEST: browse-category-focus 2
+12-23 14:20:02.600 12071 12071 I DINGUS-TEST: browse-cat Action 2
+12-23 14:20:02.890 12071 12071 I DINGUS-TEST: browse-panel hidden
+12-23 14:20:02.890 12071 12071 I DINGUS-TEST: browse-into grid
+12-23 14:20:04.740 12071 12071 I DINGUS-TEST: browse-panel shown
+12-23 14:20:04.740 12071 12071 I DINGUS-TEST: browse-category-focus 3
+12-23 14:20:06.402 12071 12071 I DINGUS-TEST: focus navFilms
+12-23 14:20:06.402 12071 12071 I DINGUS-TEST: menu-open
+12-23 14:20:06.477 12071 12071 I DINGUS-TEST: account 0/2 online
+12-23 14:20:08.408 12071 12071 I DINGUS-TEST: menu-closed
+12-23 14:20:09.586 12071 12071 I DINGUS-TEST: home-shown
+12-23 14:20:09.587 12071 12071 I DINGUS-TEST: card-bind-from RowsAdapter.access$countBind:58 < RowsAdapter$CardsAdapter.onBindViewHolder:249 < RowsAdapter$CardsAdapter.redo:193 < RowsAdapter.refreshNow:94 < HomeActivity.keepCurrent:252 < HomeActivity.access$keepCurrent:24 < HomeActivity$tick$1.run:237 < HomeActivity.onResume:119 < Instrumentation.callActivityOnResume:1412 < Activity.performResume:7292 < ActivityThread.performResumeActivity:3776 < ActivityThread.handleResumeActivity:3816 < ResumeActivityItem.execute:51 < TransactionExecutor.executeLifecycleState:145 < TransactionExecutor.execute:70 < ActivityThread$H.handleMessage:1808 < Handler.dispatchMessage:106 < Looper.loop:193 < ActivityThread.main:6669 < Method.invoke:-2 < RuntimeInit$MethodAndArgsCaller.run:493 < ZygoteInit.main:858
+12-23 14:20:09.606 12071 12071 I DINGUS-TEST: home-feature 1/2 Colour Bars Returns
+12-23 14:20:09.606 12071 12071 I DINGUS-TEST: rows-set HomeActivity.kt:516
+12-23 14:20:09.607 12071 12071 I DINGUS-TEST: home rows 4 slides 2
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: FATAL EXCEPTION: AsyncDvrDbTask-0
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: Process: com.android.tv, PID: 13124
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: java.lang.RuntimeException: An error occurred while executing doInBackground()
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: 	at android.os.AsyncTask$3.done(AsyncTask.java:354)
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: 	at java.util.concurrent.FutureTask.finishCompletion(FutureTask.java:383)
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: 	at java.util.concurrent.FutureTask.setException(FutureTask.java:252)
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: 	at java.util.concurrent.FutureTask.run(FutureTask.java:271)
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:764)
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: Caused by: android.database.sqlite.SQLiteException: no such column: failed_reason (code 1 SQLITE_ERROR): , while compiling: SELECT _id, priority, type, input_id, channel_id, program_id, program_title, start_time_utc_millis, end_time_utc_millis, season_number, episode_number, episode_title, program_description, program_long_description, program_poster_art_uri, program_thumbnail_uri, state, failed_reason, series_recording_id FROM schedules
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:903)
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:514)
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:588)
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:58)
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1408)
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: 	at android.database.sqlite.SQLiteQueryBuilder.query(SQLiteQueryBuilder.java:399)
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: 	at android.database.sqlite.SQLiteQueryBuilder.query(SQLiteQueryBuilder.java:294)
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: 	at com.android.tv.dvr.provider.DvrDatabaseHelper.query(DvrDatabaseHelper.java:276)
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: 	at com.android.tv.dvr.provider.AsyncDvrDbTask$AsyncDvrQueryScheduleTask.doInDvrBackground(AsyncDvrDbTask.java:128)
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: 	at com.android.tv.dvr.provider.AsyncDvrDbTask$AsyncDvrQueryScheduleTask.doInDvrBackground(AsyncDvrDbTask.java:115)
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: 	at com.android.tv.dvr.provider.AsyncDvrDbTask.doInBackground(AsyncDvrDbTask.java:65)
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: 	at android.os.AsyncTask$2.call(AsyncTask.java:333)
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: 	at java.util.concurrent.FutureTask.run(FutureTask.java:266)
+12-23 14:20:09.713 13124 13146 E AndroidRuntime: 	... 3 more
+12-23 14:20:09.775 12071 12071 I DINGUS-TEST: home-feature 1/2 Colour Bars Returns
+12-23 14:20:09.775 12071 12071 I DINGUS-TEST: rows-set HomeActivity.kt:516
+12-23 14:20:09.776 12071 12071 I DINGUS-TEST: home rows 4 slides 2
+12-23 14:20:09.779 12071 12071 I DINGUS-TEST: because 0
+12-23 14:20:10.169 12071 12071 I DINGUS-TEST: card-binds 3
+12-23 14:20:13.068 12071 12071 I DINGUS-TEST: home-focus navHome
+12-23 14:20:13.069 12071 12071 I DINGUS-TEST: focus navHome
+12-23 14:20:13.070 12071 12071 I DINGUS-TEST: menu-open
+12-23 14:20:13.077 12071 12071 I DINGUS-TEST: account 0/2 online
+12-23 14:20:14.751 12071 12071 I DINGUS-TEST: home-focus navGuide
+12-23 14:20:14.752 12071 12071 I DINGUS-TEST: focus navGuide
+12-23 14:20:14.752 12071 12071 I DINGUS-TEST: menu-row Live TV
+12-23 14:20:15.294 12071 12071 I DINGUS-TEST: home-focus navFilms
+12-23 14:20:15.294 12071 12071 I DINGUS-TEST: focus navFilms
+12-23 14:20:15.294 12071 12071 I DINGUS-TEST: menu-row Films
+12-23 14:20:15.849 12071 12071 I DINGUS-TEST: home-focus navShows
+12-23 14:20:15.849 12071 12071 I DINGUS-TEST: focus navShows
+12-23 14:20:15.849 12071 12071 I DINGUS-TEST: menu-row TV Shows
+12-23 14:20:16.404 12071 12071 I DINGUS-TEST: home-focus navSearch
+12-23 14:20:16.404 12071 12071 I DINGUS-TEST: focus navSearch
+12-23 14:20:16.404 12071 12071 I DINGUS-TEST: menu-row Search
+12-23 14:20:16.955 12071 12071 I DINGUS-TEST: home-focus settings
+12-23 14:20:16.955 12071 12071 I DINGUS-TEST: focus settings
+12-23 14:20:16.955 12071 12071 I DINGUS-TEST: menu-row Settings
+12-23 14:20:17.501 12071 12071 I DINGUS-TEST: home-focus row 0 heroWatch
+12-23 14:20:17.501 12071 12071 I DINGUS-TEST: focus heroWatch
+12-23 14:20:17.502 12071 12071 I DINGUS-TEST: menu-closed
+12-23 14:20:17.505 12071 12071 I DINGUS-TEST: menu-go SETTINGS
+12-23 14:20:17.623 12071 12071 I DINGUS-TEST: settings-section Playlist
+12-23 14:20:17.637 12071 12071 I DINGUS-TEST: settings-shown
+12-23 14:20:19.713 12071 12071 I DINGUS-TEST: focus settings
+12-23 14:20:19.714 12071 12071 I DINGUS-TEST: menu-open
+12-23 14:20:19.784 12071 12071 I DINGUS-TEST: account 0/2 online
+12-23 14:20:21.411 12071 12071 I DINGUS-TEST: focus navSearch
+12-23 14:20:21.412 12071 12071 I DINGUS-TEST: menu-row Search
+12-23 14:20:21.984 12071 12071 I DINGUS-TEST: focus navShows
+12-23 14:20:21.984 12071 12071 I DINGUS-TEST: menu-row TV Shows
+12-23 14:20:22.527 12071 12071 I DINGUS-TEST: focus navFilms
+12-23 14:20:22.527 12071 12071 I DINGUS-TEST: menu-row Films
+12-23 14:20:23.077 12071 12071 I DINGUS-TEST: focus navGuide
+12-23 14:20:23.077 12071 12071 I DINGUS-TEST: menu-row Live TV
+12-23 14:20:23.629 12071 12071 I DINGUS-TEST: menu-closed
+12-23 14:20:23.632 12071 12071 I DINGUS-TEST: menu-go LIVE
+12-23 14:20:23.723 12071 12071 I DINGUS-TEST: main-shown
+12-23 14:20:23.723 12071 12071 I DINGUS-TEST: guide-showing 2
+12-23 14:20:23.726 12071 12071 I DINGUS-TEST: guide-filled 2
+12-23 14:20:23.726 12071 12071 I DINGUS-TEST: guide-listings 2
+12-23 14:20:23.726 12071 12071 I DINGUS-TEST: focus categories
+12-23 14:20:23.726 12071 12071 I DINGUS-TEST: categories-open
+12-23 14:20:23.738 12071 12071 I DINGUS-TEST: category-focus UK: Entertainment
+12-23 14:20:26.267 12071 12071 I DINGUS-TEST: key KEYCODE_BACK on TextView/UK: Entertainment
+12-23 14:20:26.270 12071 12071 I DINGUS-TEST: focus navGuide
+12-23 14:20:26.271 12071 12071 I DINGUS-TEST: menu-open
+12-23 14:20:26.276 12071 12071 I DINGUS-TEST: account 0/2 online
+12-23 14:20:27.419 12071 12071 I DINGUS-TEST: key KEYCODE_BACK on TextView/Live TV
+12-23 14:20:27.420 12071 12071 I DINGUS-TEST: menu-back-exit
+12-23 14:20:27.862 12071 12071 I DINGUS-TEST: main-closed
+12-23 14:20:28.613 12071 12071 I DINGUS-TEST: home-shown
+12-23 14:20:28.623 12071 12071 I DINGUS-TEST: rows-set HomeActivity.kt:516
+12-23 14:20:28.623 12071 12071 I DINGUS-TEST: home-loading-done
+12-23 14:20:28.624 12071 12071 I DINGUS-TEST: home rows 4 slides 2
+12-23 14:20:28.645 12071 12071 I DINGUS-TEST: rows-set HomeActivity.kt:516
+12-23 14:20:28.647 12071 12071 I DINGUS-TEST: home-loading-done
+12-23 14:20:28.647 12071 12071 I DINGUS-TEST: home rows 4 slides 2
+12-23 14:20:28.648 12071 12071 I DINGUS-TEST: home-loading-gone
+12-23 14:20:28.649 12071 12071 I DINGUS-TEST: home-focus rows
+12-23 14:20:28.649 12071 12071 I DINGUS-TEST: focus rows
+12-23 14:20:28.712 12071 12071 I DINGUS-TEST: home-feature 1/2 Colour Bars Returns
+12-23 14:20:28.715 12071 12071 I DINGUS-TEST: row-bind Continue watching
+12-23 14:20:28.717 12071 12071 I DINGUS-TEST: card-bind-from RowsAdapter.access$countBind:58 < RowsAdapter$CardsAdapter.onBindViewHolder:249 < RowsAdapter$CardsAdapter.onBindViewHolder:172 < RecyclerView$Adapter.onBindViewHolder:7747 < RecyclerView$Adapter.bindViewHolder:7847 < RecyclerView$Recycler.tryBindViewHolderByDeadline:6646 < RecyclerView$Recycler.tryGetViewHolderForPositionByDeadline:6917 < RecyclerView$Recycler.getViewForPosition:6757 < RecyclerView$Recycler.getViewForPosition:6753 < LinearLayoutManager$LayoutState.next:2362 < LinearLayoutManager.layoutChunk:1662 < LinearLayoutManager.fill:1622 < LinearLayoutManager.onLayoutChildren:687 < RecyclerView.dispatchLayoutStep2:4645 < RecyclerView.onMeasure:4022 < View.measure:23169 < ViewGroup.measureChildWithMargins:6749 < LinearLayout.measureChildBeforeLayout:1535 < LinearLayout.measureVertical:825 < LinearLayout.onMeasure:704 < View.measure:23169 < RecyclerView$LayoutManager.measureChildWithMargins:10210 < LinearLayoutManager.layoutChunk:1688 < LinearLayoutManager.fill:1622 < LinearLayoutManager.onLayoutChildren:687 < RecyclerView.dispatchLayoutStep2:4645 < RecyclerView.dispatchLayout:4348 < RecyclerView.onLayout:4919 < View.layout:20672 < ViewGroup.layout:6194 < LinearLayout.setChildFrame:1812 < LinearLayout.layoutVertical:1656 < LinearLayout.onLayout:1565 < View.layout:20672 < ViewGroup.layout:6194 < FrameLayout.layoutChildren:323 < FrameLayout.onLayout:261 < View.layout:20672 < ViewGroup.layout:6194 < FrameLayout.layoutChildren:323
+12-23 14:20:28.725 12071 12071 I DINGUS-TEST: row-bind Channels
+12-23 14:20:28.755 12071 12071 I DINGUS-TEST: home-focus row 0 heroWatch
+12-23 14:20:28.755 12071 12071 I DINGUS-TEST: focus heroWatch
+12-23 14:20:28.772 12071 12071 I DINGUS-TEST: because 0
+12-23 14:20:29.216 12071 12071 I DINGUS-TEST: card-binds 6
+12-23 14:20:30.920 13408 13408 I DINGUS-TEST: intro-shown
+12-23 14:20:30.939 13408 13408 I DINGUS-TEST: rows-set HomeActivity.kt:516
+12-23 14:20:30.939 13408 13408 I DINGUS-TEST: home-loading-done
+12-23 14:20:30.940 13408 13408 I DINGUS-TEST: home rows 4 slides 2
+12-23 14:20:30.940 13408 13408 I DINGUS-TEST: home-from-saved 4
+12-23 14:20:30.965 13408 13408 I DINGUS-TEST: home-shown
+12-23 14:20:30.974 13408 13408 I DINGUS-TEST: home-loading-gone
+12-23 14:20:30.990 13408 13408 I DINGUS-TEST: home-focus rows
+12-23 14:20:30.991 13408 13408 I DINGUS-TEST: focus rows
+12-23 14:20:31.076 13408 13408 I DINGUS-TEST: home-feature 1/2 Colour Bars Returns
+12-23 14:20:31.084 13408 13408 I DINGUS-TEST: row-bind Continue watching
+12-23 14:20:31.105 13408 13408 I DINGUS-TEST: card-bind-from RowsAdapter.access$countBind:58 < RowsAdapter$CardsAdapter.onBindViewHolder:249 < RowsAdapter$CardsAdapter.onBindViewHolder:172 < RecyclerView$Adapter.onBindViewHolder:7747 < RecyclerView$Adapter.bindViewHolder:7847 < RecyclerView$Recycler.tryBindViewHolderByDeadline:6646 < RecyclerView$Recycler.tryGetViewHolderForPositionByDeadline:6917 < RecyclerView$Recycler.getViewForPosition:6757 < RecyclerView$Recycler.getViewForPosition:6753 < LinearLayoutManager$LayoutState.next:2362 < LinearLayoutManager.layoutChunk:1662 < LinearLayoutManager.fill:1622 < LinearLayoutManager.onLayoutChildren:687 < RecyclerView.dispatchLayoutStep2:4645 < RecyclerView.onMeasure:4022 < View.measure:23169 < ViewGroup.measureChildWithMargins:6749 < LinearLayout.measureChildBeforeLayout:1535 < LinearLayout.measureVertical:825 < LinearLayout.onMeasure:704 < View.measure:23169 < RecyclerView$LayoutManager.measureChildWithMargins:10210 < LinearLayoutManager.layoutChunk:1688 < LinearLayoutManager.fill:1622 < LinearLayoutManager.onLayoutChildren:687 < RecyclerView.dispatchLayoutStep2:4645 < RecyclerView.dispatchLayout:4348 < RecyclerView.onLayout:4919 < View.layout:20672 < ViewGroup.layout:6194 < LinearLayout.setChildFrame:1812 < LinearLayout.layoutVertical:1656 < LinearLayout.onLayout:1565 < View.layout:20672 < ViewGroup.layout:6194 < FrameLayout.layoutChildren:323 < FrameLayout.onLayout:261 < View.layout:20672 < ViewGroup.layout:6194 < FrameLayout.layoutChildren:323
+12-23 14:20:31.135 13408 13408 I DINGUS-TEST: row-bind Channels
+12-23 14:20:31.163 13408 13408 I DINGUS-TEST: home-focus row 0 heroWatch
+12-23 14:20:31.163 13408 13408 I DINGUS-TEST: focus heroWatch
+12-23 14:20:31.969 13408 13408 I DINGUS-TEST: account 0/2 online
+12-23 14:20:32.022 13408 13408 I DINGUS-TEST: card-binds 6
+12-23 14:20:32.045 13408 13408 I DINGUS-TEST: home-shown
+12-23 14:20:32.245 13408 13408 I DINGUS-TEST: home-focus ?
+12-23 14:20:32.458 13408 13408 I DINGUS-TEST: home-feature 1/2 Colour Bars Returns
+12-23 14:20:32.458 13408 13408 I DINGUS-TEST: rows-set HomeActivity.kt:516
+12-23 14:20:32.458 13408 13408 I DINGUS-TEST: home rows 3 slides 2
+12-23 14:20:32.503 13408 13408 I DINGUS-TEST: home-feature 1/2 Colour Bars Returns
+12-23 14:20:32.519 13408 13408 I DINGUS-TEST: row-bind Continue watching
+12-23 14:20:32.533 13408 13408 I DINGUS-TEST: row-bind Channels
+12-23 14:20:32.587 13408 13408 I DINGUS-TEST: home-feature 1/2 Colour Bars Returns
+12-23 14:20:32.587 13408 13408 I DINGUS-TEST: rows-set HomeActivity.kt:516
+12-23 14:20:32.587 13408 13408 I DINGUS-TEST: home rows 4 slides 2
+12-23 14:20:32.611 13408 13408 I DINGUS-TEST: home-feature 1/2 Colour Bars Returns
+12-23 14:20:32.615 13408 13408 I DINGUS-TEST: row-bind Continue watching
+12-23 14:20:32.627 13408 13408 I DINGUS-TEST: row-bind Channels
+12-23 14:20:32.718 13408 13408 I DINGUS-TEST: home-feature 1/2 Colour Bars Returns
+12-23 14:20:32.719 13408 13408 I DINGUS-TEST: rows-set HomeActivity.kt:516
+12-23 14:20:32.719 13408 13408 I DINGUS-TEST: home rows 4 slides 2
+12-23 14:20:32.931 13408 13408 I DINGUS-TEST: because 0
+12-23 14:20:33.161 13408 13408 I DINGUS-TEST: card-binds 10
+12-23 14:20:38.154 13408 13408 I DINGUS-TEST: home-loading-done
+12-23 14:20:38.156 13408 13408 I DINGUS-TEST: home-focus row 0 heroWatch
+12-23 14:20:38.156 13408 13408 I DINGUS-TEST: focus heroWatch
+12-23 14:20:38.167 13408 13408 I DINGUS-TEST: home-loading-gone
+12-23 14:20:38.635 13408 13408 I DINGUS-TEST: home-focus navHome
+12-23 14:20:38.635 13408 13408 I DINGUS-TEST: focus navHome
+12-23 14:20:38.636 13408 13408 I DINGUS-TEST: menu-open
+12-23 14:20:38.661 13408 13408 I DINGUS-TEST: account 0/2 online
+12-23 14:20:40.324 13408 13408 I DINGUS-TEST: home-focus navGuide
+12-23 14:20:40.324 13408 13408 I DINGUS-TEST: focus navGuide
+12-23 14:20:40.325 13408 13408 I DINGUS-TEST: menu-row Live TV
+12-23 14:20:40.996 13408 13408 I DINGUS-TEST: home-focus row 0 heroWatch
+12-23 14:20:40.997 13408 13408 I DINGUS-TEST: focus heroWatch
+12-23 14:20:40.997 13408 13408 I DINGUS-TEST: menu-closed
+12-23 14:20:41.008 13408 13408 I DINGUS-TEST: menu-go LIVE
+12-23 14:20:41.218 13408 13408 I DINGUS-TEST: main-shown
+12-23 14:20:41.226 13408 13408 I DINGUS-TEST: guide-filled 2
+12-23 14:20:41.226 13408 13408 I DINGUS-TEST: guide-listings 2
+12-23 14:20:41.227 13408 13408 I DINGUS-TEST: categories-open
+12-23 14:20:41.298 13408 13408 I DINGUS-TEST: category-focus UK: Entertainment
+12-23 14:20:44.351 13408 13408 I DINGUS-TEST: home-shown
+12-23 14:20:44.355 13408 13408 I DINGUS-TEST: card-bind-from RowsAdapter.access$countBind:58 < RowsAdapter$CardsAdapter.onBindViewHolder:249 < RowsAdapter$CardsAdapter.redo:193 < RowsAdapter.refreshNow:94 < HomeActivity.keepCurrent:252 < HomeActivity.access$keepCurrent:24 < HomeActivity$tick$1.run:237 < HomeActivity.onResume:119 < Instrumentation.callActivityOnResume:1412 < Activity.performResume:7292 < ActivityThread.performResumeActivity:3776 < ActivityThread.handleResumeActivity:3816 < ResumeActivityItem.execute:51 < TransactionExecutor.executeLifecycleState:145 < TransactionExecutor.execute:70 < ActivityThread$H.handleMessage:1808 < Handler.dispatchMessage:106 < Looper.loop:193 < ActivityThread.main:6669 < Method.invoke:-2 < RuntimeInit$MethodAndArgsCaller.run:493 < ZygoteInit.main:858
+12-23 14:20:44.586 13408 13408 I DINGUS-TEST: home-feature 1/2 Colour Bars Returns
+12-23 14:20:44.586 13408 13408 I DINGUS-TEST: rows-set HomeActivity.kt:516
+12-23 14:20:44.587 13408 13408 I DINGUS-TEST: home rows 4 slides 2
+12-23 14:20:44.587 13408 13408 I DINGUS-TEST: because 0
+12-23 14:20:44.593 13408 13408 I DINGUS-TEST: home-feature 1/2 Colour Bars Returns
+12-23 14:20:44.594 13408 13408 I DINGUS-TEST: rows-set HomeActivity.kt:516
+12-23 14:20:44.594 13408 13408 I DINGUS-TEST: home rows 4 slides 2
+12-23 14:20:45.110 13408 13466 I DINGUS-TEST: account 0/2 online
+12-23 14:20:45.138 13408 13408 I DINGUS-TEST: card-binds 3
+12-23 14:20:45.228 13408 13408 I DINGUS-TEST: main-closed
+12-23 14:20:55.493 13408 13466 I DINGUS-TEST: vpn-speed 230.16615
+12-23 14:20:55.496 13408 13408 I DINGUS-TEST: check-done D01561-YYYYYY-YY
+12-23 14:20:59.608 13408 13408 I DINGUS-TEST: home-shown
+12-23 14:20:59.608 13408 13408 I DINGUS-TEST: card-bind-from RowsAdapter.access$countBind:58 < RowsAdapter$CardsAdapter.onBindViewHolder:249 < RowsAdapter$CardsAdapter.redo:193 < RowsAdapter.refreshNow:94 < HomeActivity.keepCurrent:252 < HomeActivity.access$keepCurrent:24 < HomeActivity$tick$1.run:237 < HomeActivity.onResume:119 < Instrumentation.callActivityOnResume:1412 < Activity.performResume:7292 < ActivityThread.performResumeActivity:3776 < ActivityThread.handleResumeActivity:3816 < ResumeActivityItem.execute:51 < TransactionExecutor.executeLifecycleState:145 < TransactionExecutor.execute:70 < ActivityThread$H.handleMessage:1808 < Handler.dispatchMessage:106 < Looper.loop:193 < ActivityThread.main:6669 < Method.invoke:-2 < RuntimeInit$MethodAndArgsCaller.run:493 < ZygoteInit.main:858
+12-23 14:20:59.615 13408 13408 I DINGUS-TEST: home-feature 1/2 Colour Bars Returns
+12-23 14:20:59.616 13408 13408 I DINGUS-TEST: rows-set HomeActivity.kt:516
+12-23 14:20:59.616 13408 13408 I DINGUS-TEST: home rows 4 slides 2
+12-23 14:20:59.630 13408 13408 I DINGUS-TEST: because 0
+12-23 14:20:59.633 13408 13408 I DINGUS-TEST: home-feature 1/2 Colour Bars Returns
+12-23 14:20:59.633 13408 13408 I DINGUS-TEST: rows-set HomeActivity.kt:516
+12-23 14:20:59.633 13408 13408 I DINGUS-TEST: home rows 4 slides 2
+12-23 14:21:00.149 13408 13408 I DINGUS-TEST: card-binds 6
+12-23 14:21:01.750 13408 13408 I DINGUS-TEST: main-shown
+12-23 14:21:01.795 13408 13408 I DINGUS-TEST: guide-filled 2
+12-23 14:21:01.795 13408 13408 I DINGUS-TEST: guide-listings 2
+12-23 14:21:02.079 13408 13408 I DINGUS-TEST: move-send code 8938 port 42890
+12-23 14:21:02.090 13408 13408 I DINGUS-TEST: account 0/2 online
+12-23 14:21:02.881 13408 13592 I DINGUS-TEST: move-announced sdk_google_atv_x86
+12-23 14:21:03.675 13408 13598 I DINGUS-TEST: move-looking
+12-23 14:21:03.764 13408 13408 I DINGUS-TEST: move-found sdk_google_atv_x86
+12-23 14:21:09.882 13408 13408 I DINGUS-TEST: move-sent sdk_google_atv_x86
+12-23 14:21:09.950 13408 13408 I DINGUS-TEST: move-copied 27
+12-23 14:21:13.036 13408 13408 I DINGUS-TEST: main-shown
+12-23 14:21:13.036 13408 13408 I DINGUS-TEST: guide-showing 2
+12-23 14:21:14.165 13408 13408 I DINGUS-TEST: key KEYCODE_BACK on GuideGrid/
+12-23 14:21:14.168 13408 13408 I DINGUS-TEST: focus categories
+12-23 14:21:14.169 13408 13408 I DINGUS-TEST: categories-open
+12-23 14:21:14.186 13408 13408 I DINGUS-TEST: category-focus UK: Entertainment
+12-23 14:21:15.209 13408 13408 I DINGUS-TEST: numbers false
+12-23 14:21:15.210 13408 13408 I DINGUS-TEST: main-shown
+12-23 14:21:15.210 13408 13408 I DINGUS-TEST: guide-showing 2
+12-23 14:21:18.465 13408 13408 I DINGUS-TEST: main-shown
+12-23 14:21:18.465 13408 13408 I DINGUS-TEST: guide-showing 2
+12-23 14:21:18.488 13408 13408 I DINGUS-TEST: reminder Reminder test
+12-23 14:21:18.493 13408 13408 I DINGUS-TEST: focus remWatch
+12-23 14:21:19.848 13408 13408 I DINGUS-TEST: key KEYCODE_BACK on TextView/▶  Watch
+12-23 14:21:19.851 13408 13408 I DINGUS-TEST: category-focus UK: Entertainment
+12-23 14:21:21.413 13408 13408 I DINGUS-TEST: main-shown
+12-23 14:21:21.413 13408 13408 I DINGUS-TEST: guide-showing 2
+12-23 14:21:21.520 13408 13408 I DINGUS-TEST: phone-setup code 3900 port 8765
+12-23 14:21:23.704 13408 13408 I DINGUS-TEST: playlist-from-phone m3u
+12-23 14:21:23.728 13408 13408 I DINGUS-TEST: guide-filled 0
+12-23 14:21:23.728 13408 13408 I DINGUS-TEST: guide-listings 0
+12-23 14:21:23.776 13408 13408 I DINGUS-TEST: notice-working Saving…
+12-23 14:21:23.794 13408 13448 I DINGUS-TEST: progress Saving…
+12-23 14:21:23.802 13408 13408 I DINGUS-TEST: playlist-added Phone
+12-23 14:21:23.821 13408 13408 I DINGUS-TEST: guide-filled 2
+12-23 14:21:23.821 13408 13408 I DINGUS-TEST: guide-listings 0
+12-23 14:21:23.893 13408 13408 I DINGUS-TEST: main-shown
+12-23 14:21:23.894 13408 13408 I DINGUS-TEST: guide-showing 2
+12-23 14:21:23.896 13408 13408 I DINGUS-TEST: notice-retext Updating TV guide…
+12-23 14:21:23.896 13408 13408 I DINGUS-TEST: notice-working Updating TV guide…
+12-23 14:21:23.897 13408 13448 I DINGUS-TEST: progress Updating TV guide…
+12-23 14:21:23.921 13408 13408 I DINGUS-TEST: focus categories
+12-23 14:21:23.924 13408 13408 I DINGUS-TEST: category-focus UK: Entertainment
+12-23 14:21:23.927 13408 13408 I DINGUS-TEST: notice-retext Updating TV guide…
+12-23 14:21:23.927 13408 13408 I DINGUS-TEST: notice-working Updating TV guide…
+12-23 14:21:23.936 13408 13448 I DINGUS-TEST: progress Saving…
+12-23 14:21:24.040 13408 13408 I DINGUS-TEST: notice-retext Saving…
+12-23 14:21:24.040 13408 13408 I DINGUS-TEST: notice-working Saving…
+12-23 14:21:24.061 13408 13408 I DINGUS-TEST: notice-done TV guide updated
+12-23 14:21:24.061 13408 13408 I DINGUS-TEST: guide 3
+12-23 14:21:24.068 13408 13408 I DINGUS-TEST: focus categories
+12-23 14:21:24.079 13408 13408 I DINGUS-TEST: category-focus UK: Entertainment
+12-23 14:21:26.812 13408 13408 I DINGUS-TEST: main-shown
+12-23 14:21:26.813 13408 13408 I DINGUS-TEST: guide-showing 2
+12-23 14:21:26.878 13408 13408 I DINGUS-TEST: phone-setup code 7716 port 8765
+12-23 14:21:26.959 13408 13408 I DINGUS-TEST: vpn-screen
+12-23 14:21:27.324 13408 13408 I DINGUS-TEST: vpn-locations 142
+12-23 14:21:29.204 13408 13805 I DINGUS-TEST: vpn-imported Test
+12-23 14:21:29.207 13408 13408 I DINGUS-TEST: vpn-locations 1
+12-23 14:21:32.578 13408 13408 I DINGUS-TEST: main-shown
+12-23 14:21:32.578 13408 13408 I DINGUS-TEST: guide-showing 2
+12-23 14:21:32.584 13408 13408 I DINGUS-TEST: vpn connect-call Test auto=false need=true wanted=false fixing=false quiet=false fb=false search=null keep=null from=Vpn.connect:521>Vpn.connect$default:519>MainActivity$handleTestExtrasOnce$5$1.invokeSuspend:193
+12-23 14:21:32.587 13408 13466 I DINGUS-TEST: vpn connecting Test
+12-23 14:21:32.682 13408 13408 I DINGUS-TEST: notice-working ⛨  VPN connecting to Test…
+12-23 14:21:35.737 13408 13466 I DINGUS-TEST: vpn on Test
+12-23 14:21:35.739 13408 13408 I DINGUS-TEST: notice-done ⛨  VPN connected  ·  Test
+12-23 14:21:35.750 13408 13466 I DINGUS-TEST: account null/null online
+12-23 14:21:35.750 13408 13466 I DINGUS-TEST: vpn-signed-in
+12-23 14:21:36.712 13408 13408 I DINGUS-TEST: main-shown
+12-23 14:21:36.712 13408 13408 I DINGUS-TEST: guide-showing 2
+12-23 14:21:36.718 13408 13408 I DINGUS-TEST: guide-filled 0
+12-23 14:21:36.718 13408 13408 I DINGUS-TEST: guide-listings 0
+12-23 14:21:36.723 13408 13408 I DINGUS-TEST: focus categories
+12-23 14:21:36.725 13408 13408 I DINGUS-TEST: category-focus All channels
+12-23 14:21:36.746 13408 13408 I DINGUS-TEST: notice-working Updating playlist & TV guide…
+12-23 14:21:36.747 13408 13448 I DINGUS-TEST: progress Updating Live TV…
+12-23 14:21:36.751 13408 13408 I DINGUS-TEST: focus categories
+12-23 14:21:36.756 13408 13408 I DINGUS-TEST: category-focus All channels
+12-23 14:21:36.777 13408 13408 I DINGUS-TEST: notice-retext Updating Live TV…
+12-23 14:21:36.777 13408 13408 I DINGUS-TEST: notice-working Updating Live TV…
+12-23 14:21:36.805 13408 13448 I DINGUS-TEST: progress Saving…
+12-23 14:21:36.807 13408 13408 I DINGUS-TEST: notice-retext Saving…
+12-23 14:21:36.807 13408 13408 I DINGUS-TEST: notice-working Saving…
+12-23 14:21:36.810 13408 13408 I DINGUS-TEST: guide-filled 1
+12-23 14:21:36.810 13408 13408 I DINGUS-TEST: guide-listings 0
+12-23 14:21:36.844 13408 13408 I DINGUS-TEST: focus categories
+12-23 14:21:36.858 13408 13408 I DINGUS-TEST: category-focus Favourites
+12-23 14:21:36.877 13408 13408 I DINGUS-TEST: channels 3 categories 2
+12-23 14:21:36.890 13408 13448 I DINGUS-TEST: progress Updating TV guide…
+12-23 14:21:36.926 13408 13408 I DINGUS-TEST: notice-retext Updating TV guide…
+12-23 14:21:36.926 13408 13408 I DINGUS-TEST: notice-working Updating TV guide…
+12-23 14:21:36.990 13408 13448 I DINGUS-TEST: progress Saving…
+12-23 14:21:36.993 13408 13408 I DINGUS-TEST: notice-retext Saving…
+12-23 14:21:36.993 13408 13408 I DINGUS-TEST: notice-working Saving…
+12-23 14:21:37.036 13408 13408 I DINGUS-TEST: notice-done Playlist & TV guide updated
+12-23 14:21:37.036 13408 13408 I DINGUS-TEST: guide 3
+12-23 14:21:37.045 13408 13408 I DINGUS-TEST: focus categories
+12-23 14:21:37.049 13408 13408 I DINGUS-TEST: category-focus Favourites
+12-23 14:21:39.760 13408 13408 I DINGUS-TEST: account null/null online
+12-23 14:21:42.129 13408 13408 I DINGUS-TEST: main-shown
+12-23 14:21:42.129 13408 13408 I DINGUS-TEST: guide-showing 1
+12-23 14:21:42.130 13408 13408 I DINGUS-TEST: vpn disconnect-call
+12-23 14:21:42.181 13408 13448 I DINGUS-TEST: vpn error VPN dropped
+12-23 14:21:42.181 13408 13448 I DINGUS-TEST: vpn off 
+12-23 14:21:43.219 13408 13408 I DINGUS-TEST: main-shown
+12-23 14:21:43.219 13408 13408 I DINGUS-TEST: guide-showing 1
+12-23 14:21:43.220 13408 13408 I DINGUS-TEST: vpn-quick Test
+12-23 14:21:43.221 13408 13408 I DINGUS-TEST: vpn connect-call Test auto=false need=true wanted=false fixing=false quiet=false fb=false search=null keep=null from=Vpn.connect:521>Vpn.connect$default:519>Vpn.quickConnect:414>Vpn$quickConnect$1.invokeSuspend:14
+12-23 14:21:43.222 13408 13439 I DINGUS-TEST: vpn connecting Test
+12-23 14:21:43.235 13408 13408 I DINGUS-TEST: notice-working ⛨  VPN connecting to Test…
+12-23 14:21:44.194 13408 13466 I DINGUS-TEST: account null/null online
+12-23 14:21:46.376 13408 13439 I DINGUS-TEST: vpn on Test
+12-23 14:21:46.378 13408 13408 I DINGUS-TEST: notice-done ⛨  VPN connected  ·  Test
+12-23 14:21:46.383 13408 13439 I DINGUS-TEST: account null/null online
+12-23 14:21:46.383 13408 13439 I DINGUS-TEST: vpn-signed-in
+12-23 14:21:46.468 13408 13408 I DINGUS-TEST: main-shown
+12-23 14:21:46.468 13408 13408 I DINGUS-TEST: guide-showing 1
+12-23 14:21:46.469 13408 13408 I DINGUS-TEST: vpn disconnect-call
+12-23 14:21:46.511 13408 13440 I DINGUS-TEST: vpn error VPN dropped
+12-23 14:21:46.511 13408 13440 I DINGUS-TEST: vpn off 
+12-23 14:21:46.603 13408 13408 I DINGUS-TEST: main-shown
+12-23 14:21:46.603 13408 13408 I DINGUS-TEST: guide-showing 1
+12-23 14:21:46.609 13408 13408 I DINGUS-TEST: guide-filled 0
+12-23 14:21:46.609 13408 13408 I DINGUS-TEST: guide-listings 0
+12-23 14:21:46.612 13408 13408 I DINGUS-TEST: guide-filled 0
+12-23 14:21:46.612 13408 13408 I DINGUS-TEST: guide-listings 0
+12-23 14:21:46.614 13408 13408 I DINGUS-TEST: notice-working Updating playlist & TV guide…
+12-23 14:21:46.614 13408 13439 I DINGUS-TEST: progress Updating Live TV…
+12-23 14:21:46.618 13408 13408 I DINGUS-TEST: focus categories
+12-23 14:21:46.619 13408 13408 I DINGUS-TEST: category-focus All channels
+12-23 14:21:46.632 13408 13408 I DINGUS-TEST: notice-retext Updating Live TV…
+12-23 14:21:46.632 13408 13408 I DINGUS-TEST: notice-working Updating Live TV…
+12-23 14:21:46.642 13408 13439 I DINGUS-TEST: progress Saving…
+12-23 14:21:46.690 13408 13408 I DINGUS-TEST: notice-retext Saving…
+12-23 14:21:46.690 13408 13408 I DINGUS-TEST: notice-working Saving…
+12-23 14:21:46.692 13408 13408 I DINGUS-TEST: guide-filled 1
+12-23 14:21:46.692 13408 13408 I DINGUS-TEST: guide-listings 0
+12-23 14:21:46.692 13408 13408 I DINGUS-TEST: channels 3 categories 2
+12-23 14:21:46.693 13408 13439 I DINGUS-TEST: progress Updating TV guide…
+12-23 14:21:46.721 13408 13408 I DINGUS-TEST: focus categories
+12-23 14:21:46.727 13408 13408 I DINGUS-TEST: category-focus Favourites
+12-23 14:21:46.734 13408 13408 I DINGUS-TEST: notice-retext Updating TV guide…
+12-23 14:21:46.734 13408 13408 I DINGUS-TEST: notice-working Updating TV guide…
+12-23 14:21:46.774 13408 13439 I DINGUS-TEST: progress Saving…
+12-23 14:21:46.808 13408 13408 I DINGUS-TEST: main-shown
+12-23 14:21:46.808 13408 13408 I DINGUS-TEST: guide-showing 1
+12-23 14:21:46.809 13408 13408 I DINGUS-TEST: notice-retext Saving…
+12-23 14:21:46.809 13408 13408 I DINGUS-TEST: notice-working Saving…
+12-23 14:21:46.810 13408 13408 I DINGUS-TEST: notice-done Playlist & TV guide updated
+12-23 14:21:46.810 13408 13408 I DINGUS-TEST: guide 3
+12-23 14:21:46.812 13408 13408 I DINGUS-TEST: vpn connect-call Test auto=false need=true wanted=false fixing=false quiet=false fb=false search=null keep=null from=Vpn.connect:521>Vpn.connect$default:519>MainActivity$handleTestExtrasOnce$5$1.invokeSuspend:193
+12-23 14:21:46.812 13408 13439 I DINGUS-TEST: vpn connecting Test
+12-23 14:21:46.858 13408 13408 I DINGUS-TEST: focus categories
+12-23 14:21:46.862 13408 13408 I DINGUS-TEST: category-focus Favourites
+12-23 14:21:46.867 13408 13408 I DINGUS-TEST: notice-working ⛨  VPN connecting to Test…
+12-23 14:21:48.389 13408 13440 I DINGUS-TEST: account null/null online
+12-23 14:21:48.523 13408 13440 I DINGUS-TEST: account null/null online
+12-23 14:21:49.951 13408 13408 I DINGUS-TEST: notice-done ⛨  VPN connected  ·  Test
+12-23 14:21:49.968 13408 13439 I DINGUS-TEST: vpn on Test
+12-23 14:21:49.978 13408 13439 I DINGUS-TEST: account null/null online
+12-23 14:21:49.979 13408 13439 I DINGUS-TEST: vpn-signed-in
+12-23 14:21:51.981 13408 13439 I DINGUS-TEST: account null/null online
+12-23 14:21:59.983 13408 13439 I DINGUS-TEST: vpn-check ok stale=false proven=true to=10.66.0.1 rx=8540
+12-23 14:22:00.395 13408 13408 I DINGUS-TEST: account null/null online
+12-23 14:22:09.985 13408 13466 I DINGUS-TEST: vpn-check ok stale=false proven=true to=10.66.0.1 rx=9612
+12-23 14:22:13.986 13408 13408 I DINGUS-TEST: account offline failed to connect to /10.66.0.1 (port 8000) from /10.66.0.2 (port 46936) after 10000ms
+12-23 14:22:25.995 13408 13439 I DINGUS-TEST: vpn-check fail stale=false proven=true to=10.66.0.1 rx=9612
+12-23 14:22:25.995 13408 13439 I DINGUS-TEST: vpn-not-working
+12-23 14:22:25.996 13408 13439 I DINGUS-TEST: vpn error VPN dropped
+12-23 14:22:25.998 13408 13439 I DINGUS-TEST: vpn-dropped
+12-23 14:22:25.998 13408 13439 I DINGUS-TEST: vpn-keep-trying wanted=true active=null searching=null fixing=false
+12-23 14:22:25.999 13408 13466 I DINGUS-TEST: vpn-keep round 0 tries Test,Test
+12-23 14:22:25.999 13408 13466 I DINGUS-TEST: vpn connect-call Test auto=true need=true wanted=true fixing=true quiet=false fb=false search=null keep=true from=Vpn.connect:521>Vpn.connect$default:519>Vpn$keepTrying$1.invokeSuspend:904
+12-23 14:22:26.000 13408 13466 I DINGUS-TEST: vpn connecting Test
+12-23 14:22:26.003 13408 13408 I DINGUS-TEST: notice-working ⛨  VPN connecting to Test…
+12-23 14:22:26.410 13408 13466 I DINGUS-TEST: vpn-service-closed
+12-23 14:22:36.501 13408 13466 I DINGUS-TEST: vpn-no-answer Test
+12-23 14:22:36.501 13408 13466 I DINGUS-TEST: vpn error Test didn't answer
+12-23 14:22:36.501 13408 13466 I DINGUS-TEST: vpn connect-call Test auto=true need=true wanted=true fixing=true quiet=false fb=false search=null keep=true from=Vpn.connect:521>Vpn.connect$default:519>Vpn$keepTrying$1.invokeSuspend:904
+12-23 14:22:36.502 13408 13466 I DINGUS-TEST: vpn connecting Test
+12-23 14:22:36.509 13408 13408 I DINGUS-TEST: notice-working ⛨  VPN connecting to Test…
+12-23 14:22:39.801 13408 13466 I DINGUS-TEST: vpn on Test
+12-23 14:22:39.802 13408 13408 I DINGUS-TEST: notice-done ⛨  VPN connected  ·  Test
+12-23 14:22:39.809 13408 13466 I DINGUS-TEST: account null/null online
+12-23 14:22:39.809 13408 13466 I DINGUS-TEST: vpn-signed-in
+12-23 14:22:39.810 13408 13466 I DINGUS-TEST: vpn-reconnected Test
+12-23 14:22:39.819 13408 13408 I DINGUS-TEST: notice-done VPN back on  ·  Test
+12-23 14:22:40.828 13408 13408 I DINGUS-TEST: main-shown
+12-23 14:22:40.828 13408 13408 I DINGUS-TEST: guide-showing 1
+12-23 14:22:40.829 13408 13408 I DINGUS-TEST: vpn disconnect-call
+12-23 14:22:40.876 13408 13440 I DINGUS-TEST: vpn error VPN dropped
+12-23 14:22:40.876 13408 13440 I DINGUS-TEST: vpn off 
+12-23 14:22:40.969 13408 13408 I DINGUS-TEST: main-shown
+12-23 14:22:40.969 13408 13408 I DINGUS-TEST: guide-showing 1
+12-23 14:22:40.973 13408 13408 I DINGUS-TEST: guide-filled 0
+12-23 14:22:40.973 13408 13408 I DINGUS-TEST: guide-listings 0
+12-23 14:22:40.976 13408 13408 I DINGUS-TEST: focus categories
+12-23 14:22:40.978 13408 13408 I DINGUS-TEST: category-focus All channels
+12-23 14:22:40.981 13408 13408 I DINGUS-TEST: notice-working Updating playlist & TV guide…
+12-23 14:22:40.986 13408 13447 I DINGUS-TEST: progress Updating Live TV…
+12-23 14:22:40.991 13408 13408 I DINGUS-TEST: focus categories
+12-23 14:22:40.992 13408 13408 I DINGUS-TEST: category-focus All channels
+12-23 14:22:41.001 13408 13408 I DINGUS-TEST: notice-retext Updating Live TV…
+12-23 14:22:41.001 13408 13408 I DINGUS-TEST: notice-working Updating Live TV…
+12-23 14:22:41.814 13408 13448 I DINGUS-TEST: account null/null online
+12-23 14:22:42.885 13408 13448 I DINGUS-TEST: account null/null online
+12-23 14:22:44.008 13408 13408 I DINGUS-TEST: main-shown
+12-23 14:22:44.008 13408 13408 I DINGUS-TEST: guide-showing 0
+12-23 14:22:44.021 13408 13408 I DINGUS-TEST: vpn connect-call Test auto=false need=true wanted=false fixing=false quiet=false fb=false search=null keep=false from=Vpn.connect:521>Vpn.connect$default:519>MainActivity$handleTestExtrasOnce$5$1.invokeSuspend:193
+12-23 14:22:44.022 13408 13448 I DINGUS-TEST: vpn connecting Test
+12-23 14:22:44.031 13408 13408 I DINGUS-TEST: notice-retext ⛨  VPN connecting to Test…
+12-23 14:22:44.031 13408 13408 I DINGUS-TEST: notice-working ⛨  VPN connecting to Test…
+12-23 14:22:53.818 13408 13408 I DINGUS-TEST: account null/null online
+12-23 14:22:55.191 13408 13448 I DINGUS-TEST: vpn-no-playlist Test
+12-23 14:22:55.191 13408 13448 I DINGUS-TEST: vpn error Test doesn't work with your playlist
+12-23 14:22:55.286 13408 13408 I DINGUS-TEST: main-shown
+12-23 14:22:55.286 13408 13408 I DINGUS-TEST: guide-showing 0
+12-23 14:22:55.286 13408 13408 I DINGUS-TEST: vpn disconnect-call
+12-23 14:22:55.286 13408 13448 I DINGUS-TEST: vpn off 

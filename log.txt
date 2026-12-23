@@ -1,0 +1,34 @@
+--------- beginning of system
+--------- beginning of main
+12-23 14:22:40.828 13408 13408 I DINGUS-TEST: main-shown
+12-23 14:22:40.828 13408 13408 I DINGUS-TEST: guide-showing 1
+12-23 14:22:40.829 13408 13408 I DINGUS-TEST: vpn disconnect-call
+12-23 14:22:40.876 13408 13440 I DINGUS-TEST: vpn error VPN dropped
+12-23 14:22:40.876 13408 13440 I DINGUS-TEST: vpn off 
+12-23 14:22:40.969 13408 13408 I DINGUS-TEST: main-shown
+12-23 14:22:40.969 13408 13408 I DINGUS-TEST: guide-showing 1
+12-23 14:22:40.973 13408 13408 I DINGUS-TEST: guide-filled 0
+12-23 14:22:40.973 13408 13408 I DINGUS-TEST: guide-listings 0
+12-23 14:22:40.976 13408 13408 I DINGUS-TEST: focus categories
+12-23 14:22:40.978 13408 13408 I DINGUS-TEST: category-focus All channels
+12-23 14:22:40.981 13408 13408 I DINGUS-TEST: notice-working Updating playlist & TV guide…
+12-23 14:22:40.986 13408 13447 I DINGUS-TEST: progress Updating Live TV…
+12-23 14:22:40.991 13408 13408 I DINGUS-TEST: focus categories
+12-23 14:22:40.992 13408 13408 I DINGUS-TEST: category-focus All channels
+12-23 14:22:41.001 13408 13408 I DINGUS-TEST: notice-retext Updating Live TV…
+12-23 14:22:41.001 13408 13408 I DINGUS-TEST: notice-working Updating Live TV…
+12-23 14:22:41.814 13408 13448 I DINGUS-TEST: account null/null online
+12-23 14:22:42.885 13408 13448 I DINGUS-TEST: account null/null online
+12-23 14:22:44.008 13408 13408 I DINGUS-TEST: main-shown
+12-23 14:22:44.008 13408 13408 I DINGUS-TEST: guide-showing 0
+12-23 14:22:44.021 13408 13408 I DINGUS-TEST: vpn connect-call Test auto=false need=true wanted=false fixing=false quiet=false fb=false search=null keep=false from=Vpn.connect:521>Vpn.connect$default:519>MainActivity$handleTestExtrasOnce$5$1.invokeSuspend:193
+12-23 14:22:44.022 13408 13448 I DINGUS-TEST: vpn connecting Test
+12-23 14:22:44.031 13408 13408 I DINGUS-TEST: notice-retext ⛨  VPN connecting to Test…
+12-23 14:22:44.031 13408 13408 I DINGUS-TEST: notice-working ⛨  VPN connecting to Test…
+12-23 14:22:53.818 13408 13408 I DINGUS-TEST: account null/null online
+12-23 14:22:55.191 13408 13448 I DINGUS-TEST: vpn-no-playlist Test
+12-23 14:22:55.191 13408 13448 I DINGUS-TEST: vpn error Test doesn't work with your playlist
+12-23 14:22:55.286 13408 13408 I DINGUS-TEST: main-shown
+12-23 14:22:55.286 13408 13408 I DINGUS-TEST: guide-showing 0
+12-23 14:22:55.286 13408 13408 I DINGUS-TEST: vpn disconnect-call
+12-23 14:22:55.286 13408 13448 I DINGUS-TEST: vpn off 
