@@ -1,0 +1,60 @@
+Playlist: 30,000 channels · 80,000 films · 15,000 shows · guide for 6,488 channels (336,319 programme slots)
+
+Window open                             803 ms   (from starting Dingus) longest wait 0 ms
+Saved playlist on screen              1,178 ms
+Playlist loaded                       3,973 ms
+TV guide loaded                       1,577 ms
+While loading                                    longest freeze 742 ms · 3 freezes over 0.1 s (total 1.9 s) · memory clean-up paused 419 ms (5 full) · memory 408 MB
+
+Home                                      1 ms   longest wait 32 ms · memory 410 MB
+Live TV                                 310 ms   longest freeze 399 ms · 1 freeze over 0.1 s (total 0.4 s) · memory clean-up paused 23 ms (0 full) · memory 416 MB
+Live TV: scroll 40 pages              5,231 ms   longest freeze 114 ms · 2 freezes over 0.1 s (total 0.2 s) · memory clean-up paused 189 ms (2 full) · memory 66 MB
+Live TV: On now                          87 ms   longest wait 60 ms · memory 134 MB
+Live TV: Tonight                         97 ms   longest wait 48 ms · memory 146 MB
+Live TV: back to the guide              125 ms   longest freeze 113 ms · 1 freeze over 0.1 s (total 0.1 s) · memory clean-up paused 24 ms (0 full) · memory 160 MB
+Films                                   290 ms   longest freeze 246 ms · 1 freeze over 0.1 s (total 0.2 s) · memory clean-up paused 58 ms (0 full) · memory 243 MB
+Films: scroll 30 pages                3,147 ms   longest freeze 106 ms · 1 freeze over 0.1 s (total 0.1 s) · memory clean-up paused 48 ms (2 full) · memory 359 MB
+TV Shows                                148 ms   longest freeze 104 ms · 1 freeze over 0.1 s (total 0.1 s) · memory 364 MB
+TV Shows: scroll 30 pages             3,208 ms   longest freeze 107 ms · 1 freeze over 0.1 s (total 0.1 s) · memory clean-up paused 151 ms (4 full) · memory 15 MB
+Search everything: "the"                606 ms   longest freeze 207 ms · 1 freeze over 0.1 s (total 0.2 s) · memory 173 MB
+Search everything: "news"               602 ms   longest wait 45 ms · memory 182 MB
+Home again                              303 ms   longest freeze 296 ms · 1 freeze over 0.1 s (total 0.3 s) · memory clean-up paused 36 ms (1 full) · memory 308 MB
+Settings                                181 ms   longest freeze 168 ms · 1 freeze over 0.1 s (total 0.2 s) · memory clean-up paused 30 ms (0 full) · memory 311 MB
+Left alone for 8 s                               longest wait 35 ms · memory clean-up paused 112 ms (1 full) · memory 311 → 11 MB
+
+Memory at the end: 11 MB · memory clean-up paused the app 1,112 ms in all (15 full)
+
+Slowest work (over 30 ms; "window" = the window waits for it, "background" = it doesn't):
+      997 ms  background  playlist: downloading and reading vod streams  (loading)
+      791 ms  background  playlist: downloading and reading live streams  (loading)
+      509 ms  background  Live TV: building channel rows  (loading)
+      304 ms  window      job: MediaContext.RenderMessageHandler (Render)  (loading)
+      301 ms  window      job: <>c.<.cctor>b__8_0 → AsyncTaskMethodBuilder+AsyncStateMachineBoxSystem.Threading.Tasks.VoidTaskResult],[Dingus.PerfTest+<RunAsync>d__37.MoveNext (Send)  (Live TV)
+      240 ms  window      job: HomeView.<.ctor>b__20_8 (Background)  (loading)
+      239 ms  window      Home: building the page  (loading)
+      230 ms  background  playlist: comparing with the saved copy  (loading)
+      221 ms  window      job: MediaContext.RenderMessageHandler (Render)  (loading)
+      201 ms  background  guide: loading the saved copy  (loading)
+      199 ms  background  playlist: reading the saved copy  (loading)
+      171 ms  window      job: MediaContext.AnimatedRenderMessageHandler (Render)  (Home again)
+      162 ms  window      job: <>c.<Restart>b__21_0 → System.Windows.Threading.DispatcherTimer (Background)  (Search everything: "the")
+      157 ms  window      job: <>c.<Restart>b__21_0 → System.Windows.Threading.DispatcherTimer (ApplicationIdle)  (TV Shows: scroll 30 pages)
+      157 ms  window      job: <>c.<Restart>b__21_0 → System.Windows.Threading.DispatcherTimer (ApplicationIdle)  (Live TV: scroll 40 pages)
+      157 ms  window      memory: compacting  (TV Shows: scroll 30 pages)
+      157 ms  window      memory: compacting  (Live TV: scroll 40 pages)
+      155 ms  background  playlist: downloading and reading series  (loading)
+      148 ms  window      job: <>c.<.cctor>b__8_0 → AsyncTaskMethodBuilder+AsyncStateMachineBoxSystem.Threading.Tasks.VoidTaskResult],[Dingus.PerfTest+<RunAsync>d__37.MoveNext (Send)  (Films)
+      147 ms  window      job: <>c.<Restart>b__21_0 → System.Windows.Threading.DispatcherTimer (ApplicationIdle)  (left alone)
+      146 ms  window      memory: compacting  (left alone)
+      126 ms  window      job: MediaContext.RenderMessageHandler (Render)  (Settings)
+      110 ms  window      job: <>c.<.cctor>b__8_0 → AsyncTaskMethodBuilder+AsyncStateMachineBoxSystem.Threading.Tasks.VoidTaskResult],[Dingus.Services.DataService+<LoadActiveAsync>d__73.MoveNext (Send)  (loading)
+      101 ms  window      job: <>c.<.cctor>b__8_0 → AsyncTaskMethodBuilder+AsyncStateMachineBoxSystem.Threading.Tasks.VoidTaskResult],[Dingus.PerfTest+<RunAsync>d__37.MoveNext (Send)  (Home again)
+       97 ms  window      job: MediaContext.RenderMessageHandler (Render)  (Films)
+       95 ms  window      job: MediaContext.RenderMessageHandler (Render)  (Live TV)
+       93 ms  window      Home: building the page  (Home again)
+       90 ms  window      new guide → HomeView.<.ctor>b__20_3  (loading)
+       90 ms  window      Home: building the page  (loading)
+       89 ms  window      job: <>c.<.cctor>b__8_0 → AsyncTaskMethodBuilder+AsyncStateMachineBoxSystem.Threading.Tasks.VoidTaskResult],[Dingus.Services.DataService+<ReloadEpgAsync>d__74.MoveNext (Send)  (loading)
+       86 ms  window      new guide → HomeView.<.ctor>b__20_3  (loading)
+       86 ms  window      Home: building the page  (loading)
+       82 ms  window      job: <>c.<.cctor>b__8_0 → AsyncTaskMethodBuilder+AsyncStateMachineBoxSystem.Threading.Tasks.VoidTaskResult],[Dingus.Views.HomeView+<ApplyArt>d__65.MoveNext (Send)  (loading)
