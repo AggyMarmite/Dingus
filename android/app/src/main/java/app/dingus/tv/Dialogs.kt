@@ -170,7 +170,7 @@ object Dialogs {
     fun hideCategory(a: Activity, key: String, name: String, done: () -> Unit) {
         builder(a)
             .setTitle("Hide “$name”?")
-            .setMessage("It won't show in the list any more. You can bring it back in Settings → Hidden categories.")
+            .setMessage("It won't show in the list any more. You can bring it back in Settings → Live TV → Categories.")
             .setPositiveButton("Hide") { _, _ -> Store.setHidden(key, true); done() }
             .setNegativeButton("Cancel", null)
             .show()

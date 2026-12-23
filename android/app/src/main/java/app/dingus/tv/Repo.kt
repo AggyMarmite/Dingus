@@ -58,6 +58,7 @@ object Repo {
     fun reset() {
         set(emptyList(), emptyList(), null)
         guide = emptyMap()
+        guideFailedAt = 0L
         Store.switched()
         changed()
     }
@@ -409,8 +410,10 @@ object Repo {
     @Volatile private var guideLogos: Map<String, String> = emptyMap()
 
     private fun readGuideLogos() {
+        val owner = Store.activeId
         val o = try { org.json.JSONObject(File(dir, "guide-logos.json").readText()) } catch (e: Exception) { return }
         val m = HashMap<String, String>(); o.keys().forEach { m[it] = o.getString(it) }
+        if (Store.activeId != owner) return
         guideLogos = m
         for (c in channels) c.guideLogo = m[c.id]
         for (c in raw) c.guideLogo = m[c.id]
@@ -454,15 +457,18 @@ object Repo {
         channelsLock.withLock {
             if (already == null && channelsDone.first >= asked && channelsDone.second == p.id && channelsVersion == settingsVersion) return@withLock
             val v = settingsVersion
-            try { refreshChannelsNow(p, already); updateFailed = false } catch (e: Exception) { updateFailed = true; throw e }
+            try { if (!refreshChannelsNow(p, already)) return@withLock; updateFailed = false } catch (e: Exception) { updateFailed = true; throw e }
             channelsDone = System.currentTimeMillis() to p.id; channelsVersion = v
             Store.channelsLoadedAt = System.currentTimeMillis()
         }
     }
 
-    private fun refreshChannelsNow(p: Playlist, already: Sources.Result?) {
+    /** False when you've switched to another playlist meanwhile (so nothing was changed). */
+    private fun refreshChannelsNow(p: Playlist, already: Sources.Result?): Boolean {
         val t0 = System.currentTimeMillis()
         val r = already ?: Progress.step(Progress.LIVE) { Sources.load(p) }
+        // (They'd have been put in – and saved – as the other playlist's.)
+        if (Store.playlist?.id != p.id) { Sources.accountInfo = null; Ui.test("channels-dropped ${p.name}"); return false }
         // There were channels before and now there are none (or no categories): a hiccup at the provider, not a playlist
         // that's been emptied. What's here stays, and the next update tries again.
         if (already == null && ((r.channels.isEmpty() && channels.isNotEmpty()) || (r.categories.isEmpty() && categories.isNotEmpty())))
@@ -485,6 +491,7 @@ object Repo {
         try { Progress.saving { writeChannels() } } catch (e: Exception) { Log.w("Dingus", "save channels", e) }
         Log.i("Dingus", "Update: ${r.channels.size} channels, loaded in ${t1 - t0} ms, saved in ${System.currentTimeMillis() - t1} ms")
         changed()
+        return true
     }
 
     /** Reads the TV guide (in the background; can take a while for big guides). */
@@ -494,13 +501,16 @@ object Repo {
      */
     const val GUIDE_FRESH_HOURS = 6
     @Volatile private var keeping = false
+    /** When the guide last couldn't be updated by itself (it was tried again every minute). */
+    @Volatile private var guideFailedAt = 0L
 
     fun keepGuideFresh() {
         if (keeping || channels.isEmpty() || Store.playlist == null) return
         if (System.currentTimeMillis() - Store.guideLoadedAt < GUIDE_FRESH_HOURS * 3600_000L) return
+        if (System.currentTimeMillis() - guideFailedAt < 15 * 60_000L) return
         keeping = true
         Background.scope.launch {
-            try { refreshGuide(); Ui.test("guide-kept-fresh $guideChannels") } catch (e: Exception) { Log.w("Dingus", "guide top-up", e) }
+            try { refreshGuide(); Ui.test("guide-kept-fresh $guideChannels") } catch (e: Exception) { guideFailedAt = System.currentTimeMillis(); Log.w("Dingus", "guide top-up", e) }
             finally { keeping = false }
         }
     }
@@ -511,7 +521,7 @@ object Repo {
         guideLock.withLock {
             if (guideDone.first >= asked && guideDone.second == id && guideVersion == settingsVersion) return@withLock
             val v = settingsVersion
-            refreshGuideNow()
+            if (!refreshGuideNow()) return@withLock
             guideDone = System.currentTimeMillis() to id; guideVersion = v
         }
     }
@@ -534,14 +544,15 @@ object Repo {
         throw first ?: IOException("No TV guide")
     }
 
-    private fun refreshGuideNow() {
+    /** False when there was nothing to do, or you've switched to another playlist meanwhile. */
+    private fun refreshGuideNow(): Boolean {
         val p = Store.playlist
         // The guides in your order (Settings → TV guide → Source priority; yours first, then the provider's, unless
         // you've moved it): each fills in channels the earlier ones missed.
         val order = p?.guideOrder ?: listOf(Playlist.PROVIDER_GUIDE)
         val sources = order.mapNotNull { if (it == Playlist.PROVIDER_GUIDE) guideUrl else it }
         val providerAt = order.indexOf(Playlist.PROVIDER_GUIDE).takeIf { guideUrl != null } ?: -1
-        if (sources.isEmpty()) return
+        if (sources.isEmpty()) return false
         val chans = channels
         val keys = HashMap<String, String>()
         val programmes = HashMap<String, Array<Programme>>()
@@ -572,7 +583,11 @@ object Repo {
                 failed.add("$where (${Net.friendly(e)})")
             }
         } } finally { Progress.end(Progress.GUIDE) }
+        if (Store.playlist?.id != p?.id) { Ui.test("guide-dropped"); return false } // (it's the other playlist's)
         if (!anyWorked) throw lastError ?: IOException("No TV guide")
+        // Nothing on, on any channel, where there were listings before: a hiccup at the guide's end. Yours stay.
+        if (failed.isEmpty() && keys.isEmpty() && System.currentTimeMillis().let { t -> chans.any { c -> c.guideKey?.let { guide[it] }?.any { it.stop > t } == true } })
+            throw IOException("The TV guide came back empty – yours has been kept")
         // Some guides worked and one didn't: say which (after the "updated" note), so a broken link gets noticed.
         if (failed.isNotEmpty()) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
             Notice.done("TV guide: couldn't read ${failed.joinToString(", ")}  ·  the others updated", 7_000)
@@ -593,6 +608,8 @@ object Repo {
             Ui.test("guide-kept $kept")
         }
         for (c in chans) { c.guideKey = keys[c.id]; c.guideLogo = logos[c.id] }
+        val current = channels
+        if (current !== chans) for (c in current) { c.guideKey = keys[c.id]; c.guideLogo = logos[c.id] } // (the channels updated meanwhile)
         for (c in raw) { c.guideKey = keys[c.id]; c.guideLogo = logos[c.id] }
         guide = programmes
         guideLogos = logos
@@ -605,6 +622,7 @@ object Repo {
         try { writeChannels() } catch (e: Exception) { Log.w("Dingus", "save channels", e) }
         Log.i("Dingus", "Update: guide saved in ${System.currentTimeMillis() - t2} ms")
         changed()
+        return true
     }
 
     val guideChannels: Int get() = guide.size
@@ -671,6 +689,7 @@ object Repo {
     private fun readChannels(): Boolean {
         val f = File(dir, "channels.bin")
         if (!f.exists()) return false
+        val owner = Store.activeId
         var oldIds: Map<String, String>? = null
         DataInputStream(BufferedInputStream(FileInputStream(f), 1 shl 16)).use { i ->
             val version = i.readInt()
@@ -684,6 +703,7 @@ object Repo {
                     (if (days > 0) Channel(c.id, c.name, c.number, c.categoryId, c.playlistLogo, c.epgId, c.url, days) else c).also { it.guideKey = key }
                 }
             }
+            if (Store.activeId != owner) return false // (you've switched playlist while they were being read)
             // An M3U link's channels were known by their place in it ("m12"), so a channel added or taken away moved your
             // favourites and reminders onto others. Now by their address: what you'd set moves across once.
             if (Store.playlist?.type == "m3u" && chans.any { oldM3uId.matches(it.id) }) {
@@ -727,6 +747,7 @@ object Repo {
     private fun readGuide() {
         val f = File(dir, "guide.bin")
         if (!f.exists()) return
+        val owner = Store.activeId
         val cutoff = System.currentTimeMillis() - backHours * 60 * 60_000L
         val g = HashMap<String, Array<Programme>>()
         val titles = HashMap<String, String>() // the same titles over and over: one copy each
@@ -751,6 +772,6 @@ object Repo {
             if (version >= 3) { val n = i.readInt(); val b = ByteArray(n); i.readFully(b); blob.bytes = b }
         }
         // (A fresh guide from the provider may have arrived while this was being read: keep that one.)
-        if (guide.isEmpty()) guide = g
+        if (guide.isEmpty() && Store.activeId == owner) guide = g
     }
 }

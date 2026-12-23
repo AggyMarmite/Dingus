@@ -139,7 +139,7 @@ object Upcoming {
     private fun arrivedJson(): JSONObject = try { JSONObject(Store.prefsString("comingArrived", "{}")) } catch (e: Exception) { JSONObject() }
 
     /** Tagged New for a week after it arrives. */
-    fun isArrived(id: String): Boolean = arrivedJson().optLong(id, 0L).let { it > 0 && System.currentTimeMillis() - it < 7 * 86_400_000L }
+    fun isArrived(kind: String, m: VodItem): Boolean = arrivedJson().optLong("$kind:${Vod.titleId(m)}", 0L).let { it > 0 && System.currentTimeMillis() - it < 7 * 86_400_000L }
 
     private fun norm(s: String) = s.lowercase().replace(Regex("""\(\d{4}\)|\[.*?]|^[a-z]{2,4}\s*[|:-]\s*"""), "").filter { it.isLetterOrDigit() }
 
@@ -154,7 +154,7 @@ object Upcoming {
         for (a in mine) {
             val hit = byName[norm(a.title)]?.firstOrNull { m -> m.year <= 0 || a.year <= 0 || kotlin.math.abs(m.year - a.year) <= 1 } ?: continue
             setAlert(a, false)
-            arrived.put(hit.id, System.currentTimeMillis())
+            arrived.put("$kind:${Vod.titleId(hit)}", System.currentTimeMillis())
             Ui.test("coming-arrived ${a.title}")
             Notice.done("🔔  ${a.title} is now in your ${if (kind == Vod.MOVIES) "Films" else "TV Shows"}", 8_000)
         }

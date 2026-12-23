@@ -135,8 +135,19 @@ class VodPlayerActivity : BaseActivity() {
 
     /** The VPN or network is about to change: close the stream cleanly (keeping the place), then carry on (Streams). */
     private var closedAt = -1L
+
+    /** Bumps whenever something's opened (or closed), so an answer about what was playing before is ignored. */
+    @Volatile private var openGen = 0
+    private var pendingOpen: Runnable? = null
+    private fun cancelOpen() { pendingOpen?.let { handler.removeCallbacks(it) }; pendingOpen = null }
+    private fun openSoon(pos: Long, inMs: Long) {
+        cancelOpen()
+        val r = Runnable { pendingOpen = null; open(pos) }
+        pendingOpen = r
+        handler.postDelayed(r, inMs)
+    }
     private val stream = Streams.Playing(
-        close = { player?.let { closedAt = if (skipTo >= 0) skipTo else it.currentPosition; it.stop(); message.text = "Reconnecting…" } },
+        close = { openGen++; cancelOpen(); player?.let { closedAt = if (skipTo >= 0) skipTo else it.currentPosition; it.stop(); message.text = "Reconnecting…" } },
         reopen = { if (player != null && closedAt >= 0) { val t = closedAt; closedAt = -1L; open(t) } },
     )
 
@@ -189,9 +200,10 @@ class VodPlayerActivity : BaseActivity() {
                     // Refused (403), the first time: check the subscription (what fixed it by hand), then try again.
                     signedInRetry = true
                     message.text = "Reconnecting…"
+                    val at = openGen
                     Background.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                         Account.signInNow()
-                        runOnUiThread { if (!isFinishing) { closedAt = pos; Streams.reopenAll(0, force = true) } }
+                        runOnUiThread { if (!isFinishing && at == openGen) { closedAt = pos; Streams.reopenAll(0, force = true) } }
                     }
                 } else if (Vpn.status == Vpn.Status.ON && Players.refused(error) && retries >= (if (System.currentTimeMillis() - Vpn.connectedAt < 60_000) 4 else 1)) {
                     // Refused through the VPN again (a blocked location): find one it plays through (picks up here).
@@ -200,28 +212,22 @@ class VodPlayerActivity : BaseActivity() {
                     closedAt = pos; Vpn.streamBlocked(Failover.rewrite(urls[index]))
                 } else if (retries++ < (if (Vpn.status == Vpn.Status.ON && System.currentTimeMillis() - Vpn.connectedAt < 60_000) 4 else 2)) {
                     message.text = "Reconnecting…"
-                    handler.postDelayed({ open(pos) }, 1_500L * retries)
+                    openSoon(pos, 1_500L * retries)
                 } else if (!triedBackup && Failover.hasBackups() && Players.serverDown(error)) {
                     triedBackup = true
                     message.text = "Trying a backup server…"
+                    val at = openGen
                     Thread {
                         val ok = Failover.recover()
-                        runOnUiThread { if (ok) { retries = 0; open(pos) } else { message.text = cantPlay(error); Failover.vpnElsewhere() } }
+                        runOnUiThread { if (at == openGen) { if (ok) { retries = 0; open(pos) } else if (!waitForConnection(error, pos)) gaveUp(error, pos) } }
                     }.start()
                 } else if (everPlayed && !Players.network(error) && skippedOver < 5 && pos > 0 && (player?.duration ?: 0) > pos + 30_000) {
                     // It's this spot in the file, not the connection: on past it.
                     skippedOver++; retries = 0
                     message.text = "Skipping a damaged part…"
                     Ui.test("vod-skip-damaged $pos")
-                    handler.postDelayed({ open(pos + 10_000) }, 500)
-                } else {
-                    message.text = cantPlay(error)
-                    if (Players.serverDown(error) || Players.refused(error) || Players.network(error)) {
-                        if (Players.unreachable(error)) { Streams.failedAt = System.currentTimeMillis(); Account.soon() } // (the menu's status says so)
-                        // Through a VPN: find a location this plays through; it picks up where it was once found.
-                        if (Vpn.status == Vpn.Status.ON && Players.blockedLike(error)) { closedAt = pos; Vpn.streamBlocked(Failover.rewrite(urls[index])) } else Failover.vpnElsewhere()
-                    }
-                }
+                    openSoon(pos + 10_000, 500)
+                } else if (!waitForConnection(error, pos)) gaveUp(error, pos)
             }
         })
         video.player = p
@@ -235,7 +241,7 @@ class VodPlayerActivity : BaseActivity() {
             fromStart -> 0L
             else -> Vod.position(ids[index])?.first ?: 0L
         }
-        open(start)
+        open(start, play = true)
         handler.postDelayed(save, 10_000)
         handler.post(ticker)
     }
@@ -243,6 +249,7 @@ class VodPlayerActivity : BaseActivity() {
     override fun onStop() {
         super.onStop()
         Streams.remove(stream)
+        openGen++; closedAt = -1L; pendingOpen = null
         FrameRate.reset(this)
         handler.removeCallbacksAndMessages(null)
         savePosition()
@@ -280,6 +287,54 @@ class VodPlayerActivity : BaseActivity() {
         video.videoSurfaceView?.visibility = View.GONE
         p.setVideoTextureView(tv)
         handler.postDelayed(noPicture, 5_000)
+    }
+
+    /** Every way tried: says so – and through a VPN, looks for a location it plays through. */
+    private fun gaveUp(error: PlaybackException, pos: Long) {
+        message.text = cantPlay(error)
+        if (Players.serverDown(error) || Players.refused(error) || Players.network(error)) {
+            if (Players.unreachable(error)) { Streams.failedAt = System.currentTimeMillis(); Account.soon() } // (the menu's status says so)
+            // Through a VPN: find a location this plays through; it picks up where it was once found.
+            if (Vpn.status == Vpn.Status.ON && Players.blockedLike(error)) { closedAt = pos; Vpn.streamBlocked(Failover.rewrite(urls[index])) } else Failover.vpnElsewhere()
+        }
+    }
+
+    /**
+     * Nobody there at all (the broadband's dropped, say): waits, for up to an hour, and carries on from [pos] by itself
+     * once there is, as live TV does. False when that can't be what's wrong.
+     */
+    private fun waitForConnection(error: PlaybackException, pos: Long): Boolean {
+        if (player == null || Vpn.status == Vpn.Status.ON || Vpn.holding) return false
+        val code = (error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode
+        if (!Players.network(error) || code != null && code < 500) return false
+        val gen = ++openGen
+        message.text = "Checking your connection…"
+        Background.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val until = System.currentTimeMillis() + 60 * 60_000L
+            var tries = 0
+            while (gen == openGen) {
+                val up = try { Failover.anyoneThere() } catch (_: Exception) { false }
+                if (gen != openGen) return@launch
+                if (up || System.currentTimeMillis() > until) {
+                    runOnUiThread {
+                        if (gen != openGen || player == null) return@runOnUiThread
+                        // (The server's fine: it's this film.)
+                        if (!up || tries == 0) { gaveUp(error, pos); return@runOnUiThread }
+                        retries = 0; triedBackup = false
+                        Ui.test("vod-connection-back after $tries")
+                        open(pos)
+                    }
+                    return@launch
+                }
+                if (tries++ == 0) runOnUiThread {
+                    if (gen != openGen || player == null) return@runOnUiThread
+                    message.text = "Your provider can't be reached.\nThis carries on by itself when the connection's back."
+                    Ui.test("vod-waiting-for-connection")
+                }
+                kotlinx.coroutines.delay(if (tries < 30) 5_000 else 20_000)
+            }
+        }
+        return true
     }
 
     private fun cantPlay(e: PlaybackException): String {
@@ -330,16 +385,19 @@ class VodPlayerActivity : BaseActivity() {
 
     override fun onDestroy() { scope.coroutineContext[kotlinx.coroutines.Job]?.cancel(); super.onDestroy() }
 
-    private fun open(at: Long) {
-        if (Vpn.holding) { closedAt = at; message.text = "Waiting for the VPN to reconnect…"; return } // (kill switch: Streams reopens it)
+    /** Opens it at [at] – paused if it was paused (a film you'd paused started by itself after the VPN reconnected). */
+    private fun open(at: Long, play: Boolean = player?.playWhenReady ?: true) {
         val p = player ?: return
+        openGen++; cancelOpen()
+        p.playWhenReady = play
+        if (Vpn.holding) { closedAt = at; message.text = "Waiting for the VPN to reconnect…"; return } // (kill switch: Streams reopens it)
+        closedAt = -1L
         rendered = false
         handler.removeCallbacks(noPicture)
         handler.postDelayed(noPicture, 5_000)
         p.setMediaItem(Players.item(Failover.rewrite(urls[index]), guess), at)
         lookUpIntro()
         p.prepare()
-        p.playWhenReady = true
         showTitle()
         showControls()
     }
@@ -435,7 +493,7 @@ class VodPlayerActivity : BaseActivity() {
         upNext.visibility = View.GONE
         closeEpisodes()
         Ui.test("vod-episode $i")
-        open(Vod.position(ids[i])?.first ?: 0L)
+        open(Vod.position(ids[i])?.first ?: 0L, play = true)
     }
 
     // ------------------------------------------------------------------ the controls

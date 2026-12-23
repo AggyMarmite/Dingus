@@ -12,7 +12,7 @@ object Tmdb {
 
     /** The YouTube key of the official trailer (English first), or null. */
     suspend fun trailer(kind: String, item: VodItem, tmdbId: String?): String? = withContext(Dispatchers.IO) {
-        val k = "$kind:${item.id}"
+        val k = "$kind:${Vod.titleId(item)}"
         synchronized(trailers) { if (trailers.containsKey(k)) return@withContext trailers[k] }
         val key = try {
             val id = TitleLogos.tmdbIdFor(kind, item, tmdbId) ?: return@withContext null
@@ -41,7 +41,7 @@ object Tmdb {
 
     /** TMDB's recommendations for a title that are in the playlist (same kind), up to [max]. */
     suspend fun similar(kind: String, item: VodItem, tmdbId: String?, max: Int = 10): List<VodItem> = withContext(Dispatchers.IO) {
-        val k = "$kind:${item.id}"
+        val k = "$kind:${Vod.titleId(item)}"
         synchronized(similar) { similar[k]?.let { return@withContext it } }
         val list = try {
             val id = TitleLogos.tmdbIdFor(kind, item, tmdbId) ?: return@withContext emptyList()

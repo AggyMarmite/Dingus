@@ -30,7 +30,7 @@ object Net {
         repeat(6) {
             val c = (u.openConnection() as HttpURLConnection).apply {
                 connectTimeout = timeoutMs
-                readTimeout = 60_000
+                readTimeout = if (timeoutMs <= 10_000) 15_000 else 60_000 // (a quick question: not a minute's wait for the answer)
                 instanceFollowRedirects = false
                 setRequestProperty("User-Agent", agent)
                 setRequestProperty("Accept-Encoding", "gzip")
@@ -42,6 +42,7 @@ object Net {
                 c.disconnect()
                 return@repeat
             }
+            if (code !in 200..299) c.disconnect()
             if (code == 401 || code == 403) throw IOException("The server refused the login ($code)")
             if (code !in 200..299) throw IOException("The server answered $code")
             val raw = BufferedInputStream(c.inputStream, 1 shl 16)

@@ -39,22 +39,29 @@ object Sources {
         val auth = "username=${enc(p.user)}&password=${enc(p.pass)}"
         // The login, the categories and the channel list don't need each other, so they come down together (a wrong
         // login still stops everything: the login's error is the one shown, as before).
+        var info: org.json.JSONObject? = null
         return runBlocking { supervisorScope {
             // A 404 to the login question on its own doesn't stop the update: some servers answer it that way (through
             // a VPN, say) while giving the categories and channels perfectly well – if those come, the login was fine.
             // A wrong login still stops it ("auth": 0, or the lists refused too).
             val login = async(Dispatchers.IO) {
-                try { xtreamLogin(base, auth); null }
+                try { info = xtreamLogin(base, auth); null }
                 catch (e: Exception) { if (e.message?.contains("answered 404") == true) e else throw e }
             }
             val cats = async(Dispatchers.IO) { xtreamCategories(base, auth) }
             val chans = async(Dispatchers.IO) { xtreamChannels(p, base, auth) }
             login.await()?.let { Ui.test("login 404 – carrying on with the lists") }
-            Result(cats.await(), chans.await(), "$base/xmltv.php?$auth")
+            // (Expired or banned: that's said, rather than whatever the lists' failure was.)
+            val r = try { Result(cats.await(), chans.await(), "$base/xmltv.php?$auth") }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: Exception) { throw Account.refusal(info)?.let { IOException(it) } ?: e }
+            if (r.channels.isEmpty()) Account.refusal(info)?.let { throw IOException(it) }
+            r
         } }
     }
 
-    private fun xtreamLogin(base: String, auth: String) {
+    private fun xtreamLogin(base: String, auth: String): org.json.JSONObject? {
+        var details: org.json.JSONObject? = null
         // The login itself: a wrong one answers with "auth": 0.
         Net.open("$base/player_api.php?$auth").use { s ->
             val r = JsonReader(InputStreamReader(s, Charsets.UTF_8))
@@ -76,13 +83,13 @@ object Sources {
                             r.beginObject()
                             while (r.hasNext()) {
                                 when (val n = r.nextName()) {
-                                    "auth" -> if (r.peek() != JsonToken.NULL) ok = r.nextString() != "0" else r.skipValue()
+                                    "auth" -> ok = str(r).let { it != "0" && it != "false" } // (a number, text or true/false)
                                     "exp_date", "max_connections", "active_cons", "status" -> info.put(n, str(r))
                                     else -> r.skipValue()
                                 }
                             }
                             r.endObject()
-                            accountInfo = info
+                            accountInfo = info; details = info
                         }
                         else -> r.skipValue()
                     }
@@ -90,6 +97,7 @@ object Sources {
             }
             if (!ok) throw IOException("The username or password wasn't accepted")
         }
+        return details
     }
 
     private fun xtreamCategories(base: String, auth: String): List<Category> {
@@ -182,7 +190,7 @@ object Sources {
             var group: String? = null
             var n = 0
             rd.forEachLine { raw ->
-                val line = raw.trim()
+                val line = raw.trim().removePrefix("\uFEFF") // (a mark some files start with)
                 when {
                     line.isEmpty() -> {}
                     line.startsWith("#EXTM3U") -> if (guide == null) {

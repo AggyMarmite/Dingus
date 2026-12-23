@@ -116,6 +116,15 @@ object Move {
         @Volatile private var stopped = false
         private val main = Handler(Looper.getMainLooper())
         var port = 0; private set
+        private val codeLock = Any()
+        private var wrong = 0
+
+        /** The right code? After a few wrong ones, each takes a couple of seconds, one at a time: the code can't be found by trying them all. */
+        internal fun codeIs(c: String?): Boolean = synchronized(codeLock) {
+            if (c == code) return true
+            if (++wrong > 3) Thread.sleep(2_000)
+            false
+        }
 
         fun start() {
             val ss = ServerSocket(0); server = ss; port = ss.localPort
@@ -156,7 +165,7 @@ object Move {
                 fun q(k: String) = Regex("""[?&]$k=([^&]*)""").find(path)?.groupValues?.get(1)
                 val (status, body) = when {
                     path.startsWith("/info") -> 200 to info(ctx).toString()
-                    path.startsWith("/move") && q("code") == code -> {
+                    path.startsWith("/move") && codeIs(q("code")) -> {
                         val data = export(ctx, progress = q("progress") != "0", reminders = q("reminders") != "0").toString()
                         main.post { onSent(q("name") ?: "the other Fire TV") }
                         200 to data

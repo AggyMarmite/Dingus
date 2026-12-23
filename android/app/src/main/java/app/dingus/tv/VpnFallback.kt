@@ -46,7 +46,7 @@ object VpnFallback {
                 for (loc in order) {
                     if (Store.playlist?.id != p.id || !Vpn.wanted) return@launch // (you changed something meanwhile)
                     Notice.working("Playlist not answering through ${from?.label ?: "this location"}  ·  trying ${loc.label}…")
-                    if (Vpn.connect(loc) != null) continue
+                    if (Vpn.connect(loc, auto = true) != null) continue
                     delay(1_500)
                     if (anyAnswers(p)) {
                         remember(p, loc)
@@ -57,7 +57,7 @@ object VpnFallback {
                     }
                 }
                 // Nothing yet: back where it was (the VPN stays on), and it keeps looking by itself.
-                if (from != null && Vpn.wanted) Vpn.connect(from, needPlaylist = false)
+                if (from != null && Vpn.wanted) Vpn.connect(from, auto = true, needPlaylist = false)
                 Notice.done("Your playlist isn't answering through this VPN location  ·  still looking for one that works", 7_000)
                 if (from != null) Vpn.keepSearching(from, order.map { it.id }.toSet())
             } catch (e: Exception) {

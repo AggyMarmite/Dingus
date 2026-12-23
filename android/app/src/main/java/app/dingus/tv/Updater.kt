@@ -31,6 +31,10 @@ object Updater {
 
     private val scope = CoroutineScope(Dispatchers.Main)
     private var busy = false
+    private val asking = ArrayList<(String) -> Unit>()
+    private fun tell(msg: String, done: ((String) -> Unit)?) { val all = asking + listOfNotNull(done); asking.clear(); all.forEach { it(msg) } }
+    /** (The screen it was on may have gone by then.) */
+    private fun close(d: AlertDialog) { try { d.dismiss() } catch (_: Exception) {} }
 
     /** A newer version found by the automatic check: Home shows a small "ready to update" pill instead of a pop-up. */
     @Volatile var available: Release? = null; private set
@@ -100,26 +104,27 @@ object Updater {
      * [auto] (self-test only) skips the question and downloads straight away.
      */
     fun check(act: Activity, manual: Boolean, auto: Boolean = false, done: ((String) -> Unit)? = null) {
-        if (busy) return
+        // (The automatic check's under way: its answer will do.)
+        if (busy) { if (manual && done != null) asking.add(done); return }
         busy = true
         scope.launch {
             val r = try { withContext(Dispatchers.IO) { latest() } } catch (e: Exception) {
                 busy = false
                 Ui.test("update-check-failed ${e.message}")
-                if (manual) done?.invoke("Couldn't check for updates: ${Net.friendly(e)}")
+                tell("Couldn't check for updates: ${Net.friendly(e)}", done.takeIf { manual })
                 return@launch
             }
             busy = false
             Store.updateCheckedAt = System.currentTimeMillis()
             if (r == null || !newer(r.version, BuildConfig.VERSION_NAME)) {
                 Ui.test("update-none")
-                if (manual) done?.invoke("You're up to date (version ${BuildConfig.VERSION_NAME}).")
+                tell("You're up to date (version ${BuildConfig.VERSION_NAME}).", done.takeIf { manual })
                 return@launch
             }
             Ui.test("update-found ${r.version}")
             available = r
             synchronized(listeners) { listeners.toList() }.forEach { it() }
-            done?.invoke("Version ${r.version} is available.")
+            tell("Version ${r.version} is available.", done)
             if (act.isFinishing) return@launch
             if (auto) { download(act, r); return@launch }
             if (!manual) return@launch // (the automatic check: Home's pill says so, nothing pops up)
@@ -176,11 +181,11 @@ object Updater {
                     if (total > 0 && f.length() != total) throw IOException("The download was incomplete")
                     f
                 }
-                dlg.dismiss()
+                close(dlg)
                 Ui.test("update-downloaded ${file.length()}")
                 install(act, file)
             } catch (e: Exception) {
-                dlg.dismiss()
+                close(dlg)
                 if (e.message == "Cancelled" || e is kotlinx.coroutines.CancellationException) return@launch
                 Ui.test("update-failed ${e.message}")
                 Dialogs.builder(act)

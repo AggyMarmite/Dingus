@@ -43,7 +43,7 @@ object Guide {
         val byName = HashMap<String, MutableList<Channel>>()
         for (c in channels) {
             c.epgId?.lowercase()?.let { byId.getOrPut(it) { ArrayList() }.add(c) }
-            byName.getOrPut(norm(c.name)) { ArrayList() }.add(c)
+            norm(c.name).takeIf { it.isNotEmpty() }?.let { byName.getOrPut(it) { ArrayList() }.add(c) } // (nothing left of the name: it'd match any other like it)
         }
         // guide channel id (lower case) → the key its programmes are kept under
         val keyOf = HashMap<String, String>()
@@ -143,7 +143,8 @@ object Guide {
      * time on every programme, and building a calendar for each one was most of the parse time.
      */
     fun time(s: String?): Long {
-        if (s == null || s.length < 14) return 0
+        if (s == null || s.length < 12) return 0
+        val end = if (s.length >= 14 && s[12] in '0'..'9') 14 else 12 // (some guides leave the seconds off)
         return try {
             fun num(from: Int, to: Int): Int {
                 var v = 0
@@ -151,8 +152,8 @@ object Guide {
                 return v
             }
             val days = daysFromCivil(num(0, 4), num(4, 6), num(6, 8))
-            var t = (days * 86_400L + num(8, 10) * 3600L + num(10, 12) * 60L + num(12, 14)) * 1000L
-            val tz = s.substring(14).trim()
+            var t = (days * 86_400L + num(8, 10) * 3600L + num(10, 12) * 60L + (if (end == 14) num(12, 14) else 0)) * 1000L
+            val tz = s.substring(end).trim()
             if (tz.length >= 5 && (tz[0] == '+' || tz[0] == '-')) {
                 val mins = tz.substring(1, 3).toInt() * 60 + tz.substring(3, 5).toInt()
                 t -= (if (tz[0] == '+') 1 else -1) * mins * 60_000L

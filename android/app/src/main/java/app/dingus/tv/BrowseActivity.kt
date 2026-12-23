@@ -542,9 +542,15 @@ class BrowseActivity : BaseActivity(), SideMenu.ToTop {
          *  highlight stays where it is (redrawing the whole grid lost it). */
         fun addFrom(list: List<VodItem>) {
             val had = items.mapTo(HashSet()) { it.id }
-            if (list.size < items.size || items.any { m -> list.none { it.id == m.id } }) return set(list)
+            val now = list.mapTo(HashSet()) { it.id }
+            val added = list.count { it.id !in had }
+            if (added != list.size - items.size || items.any { it.id !in now }) return set(list)
+            // (New ones side by side go in together: a big library held the screen up while it was done one by one.)
+            val runs = ArrayList<IntArray>()
+            for ((i, m) in list.withIndex()) if (m.id !in had) runs.lastOrNull().let { r -> if (r != null && r[0] + r[1] == i) r[1]++ else runs.add(intArrayOf(i, 1)) }
+            if (runs.size > 500) return set(list)
             items = list
-            for ((i, m) in list.withIndex()) if (m.id !in had) notifyItemInserted(i)
+            for (r in runs) notifyItemRangeInserted(r[0], r[1])
         }
         private val h by lazy { (189 * resources.displayMetrics.density).toInt() }
 

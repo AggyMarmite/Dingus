@@ -42,7 +42,7 @@ object TitleLogos {
         try { file.writeText(JSONObject(known as Map<*, *>).toString()) } catch (_: Exception) {}
     }
 
-    private fun keyFor(kind: String, item: VodItem) = "$kind:${item.id}"
+    private fun keyFor(kind: String, item: VodItem) = "$kind:${Vod.titleId(item)}"
 
     /** Whether the logo's been looked up (found or not). */
     fun knowsLogo(kind: String, item: VodItem): Boolean = synchronized(known) { load(); keyFor(kind, item).let { k -> current(kind, item) && known.containsKey(k) && !due(k) } }

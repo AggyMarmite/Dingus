@@ -232,7 +232,7 @@ class LiveTv(private val a: Activity, private val video: PlayerView, private val
             buffer?.close(); buffer = null
             if (player != null) message.text = if (fullScreen) "Reconnecting…" else "Loading…"
         },
-        reopen = { if (player != null) { retries = 0; startChannel() } },
+        reopen = { if (player != null) { retries = 0; guess = 0; startChannel() } },
     )
 
     private fun makePlayer() {
@@ -277,6 +277,13 @@ class LiveTv(private val a: Activity, private val video: PlayerView, private val
                 Ui.test("error ${error.errorCodeName}")
                 if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) { p.seekToDefaultPosition(); p.prepare(); return }
                 // An address that doesn't say what it is (no ".m3u8" but really HLS, say): try the other kinds before retrying.
+                // (It couldn't be reached, so what kind it is hasn't been found out: from the start again next time. A channel that
+                // dropped for a moment was opened as another kind from then on, and never played.)
+                if (guess > 0 && Players.network(error) && !Players.refused(error)) guess = 0
+                if (guess > 0 && error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED) {
+                    if (guess == 1) { guess = 2; startChannel(); return }
+                    guess = 0
+                }
                 if (Players.unrecognised(error) && guess < 2) { guess++; Ui.test("format-guess $guess"); startChannel(); return }
                 // Refused through the VPN (403 – a blocked location): one more try, then straight to finding a
                 // location it plays through, rather than three retries, the backups and a wait for a free connection
@@ -286,9 +293,10 @@ class LiveTv(private val a: Activity, private val video: PlayerView, private val
                 if (Players.refused(error) && !signedInRetry) {
                     signedInRetry = true
                     message.text = "Reconnecting…"
+                    val at = slotGen
                     Background.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                         Account.signInNow()
-                        handler.post { if (player != null) startChannel() }
+                        handler.post { if (player != null && at == slotGen) { guess = 0; startChannel() } }
                     }
                     return
                 }
@@ -305,9 +313,11 @@ class LiveTv(private val a: Activity, private val video: PlayerView, private val
                 if (!triedBackup && Failover.hasBackups() && Players.serverDown(error)) {
                     triedBackup = true
                     message.text = "Trying a backup server…"
+                    val at = slotGen
                     Thread {
                         val ok = Failover.recover()
-                        handler.post { if (ok) { retries = 0; startChannel() } else { Failover.vpnElsewhere(); giveUp(error) } }
+                        handler.post { if (player == null || at != slotGen) return@post // (another channel since)
+                            if (ok) { retries = 0; startChannel() } else { Failover.vpnElsewhere(); giveUp(error) } }
                     }.start()
                     return
                 }
@@ -378,7 +388,7 @@ class LiveTv(private val a: Activity, private val video: PlayerView, private val
         val vs = tries(c)
         if (vs.size <= versionTry + 1) return false
         val next = vs[++versionTry]
-        version = next; retries = 0
+        version = next; retries = 0; guess = 0
         handler.removeCallbacks(bufferCheck); rebuffers.clear(); playedOnce = false
         Ui.test("version-switch $why ${next.name}")
         message.text = if (next.categoryId != c.categoryId && Repo.sourceKey(next.name) == Repo.sourceKey(c.name) && Merge.key(next) != Merge.key(c))
@@ -397,10 +407,11 @@ class LiveTv(private val a: Activity, private val video: PlayerView, private val
     private fun giveUp(error: PlaybackException) {
         val next = list.getOrNull(index)?.let { tries(it).getOrNull(++versionTry) }
         if (next != null) {
-            version = next; retries = 0
+            version = next; retries = 0; guess = 0
             message.text = "Trying another version…"
             Ui.test("fallback ${next.name}")
-            handler.postDelayed({ startChannel(); showInfo() }, 500)
+            val at = slotGen
+            handler.postDelayed({ if (at == slotGen) { startChannel(); showInfo() } }, 500)
         } else if (!slotWaited) { slotWaited = true; waitForFreeConnection(error) }
         else failed(error)
     }
@@ -429,6 +440,7 @@ class LiveTv(private val a: Activity, private val video: PlayerView, private val
 
     private fun failed(error: PlaybackException) {
         handler.post {
+            if (waitForConnection(error)) return@post
             showFailed(error)
             if (Players.serverDown(error) || Players.refused(error) || Players.network(error)) {
                 if (Players.unreachable(error)) { Streams.failedAt = System.currentTimeMillis(); Account.soon() } // (the menu's status says so)
@@ -443,6 +455,52 @@ class LiveTv(private val a: Activity, private val video: PlayerView, private val
                 } else Failover.vpnElsewhere()
             }
         }
+    }
+
+    /** When a channel was last started again because the connection had come back. */
+    private var cameBackAt = 0L
+
+    /**
+     * Nobody there at all (the broadband's dropped, say): waits, for up to an hour, and starts the channel by itself once
+     * there is – it used to stop until a button was pressed. False when that can't be what's wrong. (Through the VPN,
+     * looking for a location that works does the same.)
+     */
+    private fun waitForConnection(error: PlaybackException): Boolean {
+        if (player == null || Vpn.status == Vpn.Status.ON || Vpn.holding) return false
+        val code = (error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode
+        if (!Players.network(error) || code != null && code < 500) return false
+        player?.stop(); buffer?.close(); buffer = null
+        val gen = ++slotGen
+        message.text = "Checking your connection…"
+        Background.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val until = System.currentTimeMillis() + 60 * 60_000L
+            var tries = 0
+            while (gen == slotGen) {
+                val up = try { Failover.anyoneThere() } catch (_: Exception) { false }
+                if (gen != slotGen) return@launch
+                if (up) {
+                    handler.post {
+                        if (gen != slotGen || player == null) return@post
+                        // The server's fine and it's only just been started again: it's this channel.
+                        if (tries == 0 && System.currentTimeMillis() - cameBackAt < 3 * 60_000L) { Streams.failedAt = System.currentTimeMillis(); Account.soon(); showFailed(error); return@post }
+                        cameBackAt = System.currentTimeMillis()
+                        if (tries > 0) { version = null; versionTry = 0; slotWaited = false }
+                        retries = 0; triedBackup = false; guess = 0
+                        Ui.test("connection-back after $tries")
+                        startChannel()
+                    }
+                    return@launch
+                }
+                if (System.currentTimeMillis() > until) { handler.post { if (gen == slotGen && player != null) showFailed(error) }; return@launch }
+                if (tries++ == 0) handler.post {
+                    if (gen != slotGen || player == null) return@post
+                    message.text = if (fullScreen) "Your provider can't be reached.\nThis carries on by itself when the connection's back." else "Waiting for the connection…"
+                    Ui.test("waiting-for-connection")
+                }
+                delay(if (tries < 30) 5_000 else 20_000)
+            }
+        }
+        return true
     }
 
     private fun showFailed(error: PlaybackException) {
@@ -494,6 +552,9 @@ class LiveTv(private val a: Activity, private val video: PlayerView, private val
     }
 
     private fun startChannel() {
+        // (This is it: nothing still waiting to start a channel starts it again a moment later.)
+        handler.removeCallbacks(retry); handler.removeCallbacks(bufferingNote)
+        zapPending?.let { handler.removeCallbacks(it) }; zapPending = null
         // A VPN location that works is being looked for: no trying (and failing) meanwhile – it says where it's
         // looking, and the channel starts once one's found.
         if (Vpn.searchHold || VpnFallback.running) {
@@ -755,10 +816,10 @@ class LiveTv(private val a: Activity, private val video: PlayerView, private val
     // ------------------------------------------------------------------ options
 
     /** A different version was chosen for the channel that's playing: switch to it. */
-    fun replayVersion() { version = null; versionTry = 0; slotWaited = false; retries = 0; startChannel() }
+    fun replayVersion() { version = null; versionTry = 0; slotWaited = false; retries = 0; guess = 0; startChannel() }
 
     /** ≡ → Sources…: plays the same channel from another category (in place of this one). */
-    fun playSource(s: Channel) { version = s; versionTry = 0; slotWaited = false; retries = 0; startChannel(); showInfo() }
+    fun playSource(s: Channel) { version = s; versionTry = 0; slotWaited = false; retries = 0; guess = 0; startChannel(); showInfo() }
 
     private fun options() {
         val c = list.getOrNull(index) ?: return

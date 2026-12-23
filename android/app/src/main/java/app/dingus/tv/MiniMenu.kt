@@ -111,10 +111,15 @@ class MiniMenu(private val a: Activity) {
         card.animate().alpha(0f).scaleX(0.96f).scaleY(0.96f).setDuration(150).withEndAction { try { dlg.dismiss() } catch (_: Exception) {} }.start()
     }
 
+    /** One page is sliding out for another. */
+    private var sliding = false
+
     private fun key(code: Int, ev: KeyEvent): Boolean {
+        if (dialog == null) return true // (fading away: a second press mustn't choose it again)
         val ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
         // The release of the OK that opened it (held down on the guide) mustn't choose the first item.
         if (ok && ev.downTime < shownAt) return true
+        if (ok && sliding) return true
         if (ok && ev.action == KeyEvent.ACTION_UP && ev.repeatCount == 0) { card.findFocus()?.performClick(); return true }
         if (ok) return true
         if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_BACK) {
@@ -133,7 +138,9 @@ class MiniMenu(private val a: Activity) {
         val dx = 28 * d * (if (forward) 1 else -1)
         if (Ui.lite) { build(p); focusFirst(); return }
         body.animate().cancel()
+        sliding = true
         body.animate().translationX(-dx).alpha(0f).setDuration(140).setInterpolator(Motion.glide).withEndAction {
+            sliding = false
             build(p); focusFirst()
             body.translationX = dx
             body.animate().translationX(0f).alpha(1f).setDuration(320).setInterpolator(Motion.glide).start()

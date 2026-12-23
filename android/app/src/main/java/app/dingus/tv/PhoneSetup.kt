@@ -19,6 +19,15 @@ class PhoneSetup(private val onPlaylist: ((Map<String, String>) -> Unit)? = null
     private val forPlaylist get() = onPlaylist != null
     val code = (1000 + Random.nextInt(9000)).toString()
     private var server: ServerSocket? = null
+    private val codeLock = Any()
+    private var wrong = 0
+
+    /** The right code? After a few wrong ones, each takes a couple of seconds, one at a time (as when moving to another Fire TV). */
+    internal fun codeIs(c: String?): Boolean = synchronized(codeLock) {
+        if (c == code) return true
+        if (++wrong > 3) Thread.sleep(2_000)
+        false
+    }
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var stopped = false
 
@@ -52,7 +61,7 @@ class PhoneSetup(private val onPlaylist: ((Map<String, String>) -> Unit)? = null
                 var got = 0; while (got < length) { val n = input.read(b, got, length - got); if (n < 0) break; got += n }
             }.toString(Charsets.UTF_8) else ""
             // Opened from the QR code: the address carries the code, so there's nothing to type for it.
-            val fromQr = Regex("""[?&]c=(\d+)""").find(path)?.groupValues?.get(1) == code
+            val fromQr = Regex("""[?&]c=(\d+)""").find(path)?.groupValues?.get(1)?.let { codeIs(it) } == true
             val reply = if (method == "POST" && path.startsWith("/save")) save(form(body)) else page(null, prefill = fromQr)
             val bytes = reply.toByteArray()
             s.getOutputStream().apply {
@@ -68,7 +77,7 @@ class PhoneSetup(private val onPlaylist: ((Map<String, String>) -> Unit)? = null
     }
 
     private fun save(f: Map<String, String>): String {
-        if (f["code"]?.trim() != code) return page("That code doesn't match the one on the TV.")
+        if (!codeIs(f["code"]?.trim())) return page("That code doesn't match the one on the TV.")
         if (forPlaylist) {
             val type = f["type"]
             if (type == "m3u" && f["m3u"].isNullOrBlank()) return page("Enter the M3U address.")

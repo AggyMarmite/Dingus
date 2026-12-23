@@ -23,7 +23,7 @@ object Ratings {
 
     fun init(ctx: Context) { file = File(ctx.filesDir, "ratings.json") }
 
-    private fun key(kind: String, item: VodItem) = "$kind|${item.id}"
+    private fun key(kind: String, item: VodItem) = "$kind|${Vod.titleId(item)}"
 
     private fun load() {
         if (loaded) return
