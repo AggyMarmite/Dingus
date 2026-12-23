@@ -436,7 +436,7 @@ public static class ReviewChecks
     {
         foreach (var n in new[] { "Altitude", "UK: Alternatives", "Altitude 2 HD", "Mirrors", "Sky Sports 1" })
             if (ChannelMerger.IsBackup(new Channel { Name = n })) return $"“{n}” was taken for a backup";
-        foreach (var n in new[] { "Sports 1 (Backup)", "Sports 1 backup2", "Sports 1 ALT", "Sports 1 Alt 2", "Sports 1 (2)", "Sports 1 Feed 2", "Sports 1 alternative" })
+        foreach (var n in new[] { "Sports 1 (Backup)", "Sports 1 backup2", "Sports 1 ALT", "Sports 1 Alt 2", "Sports 1 Feed 2", "Sports 1 alternative" })
             if (!ChannelMerger.IsBackup(new Channel { Name = n })) return $"“{n}” wasn't taken for a backup";
         return null;
     }

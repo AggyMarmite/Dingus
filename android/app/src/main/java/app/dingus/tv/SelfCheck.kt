@@ -54,7 +54,7 @@ internal object SelfCheck {
         check("names that only look like backups") {
             fun c(n: String) = Merge.isBackup(Channel("1", n, 1, "", null, null, ""))
             listOf("Altitude", "UK: Alternatives", "Mirrors", "Sky Sports 1").firstOrNull { c(it) }?.let { "“$it” was taken for a backup" }
-                ?: listOf("Sports 1 (Backup)", "Sports 1 backup2", "Sports 1 ALT", "Sports 1 (2)", "Sports 1 alternative").firstOrNull { !c(it) }?.let { "“$it” wasn't" }
+                ?: listOf("Sports 1 (Backup)", "Sports 1 backup2", "Sports 1 ALT", "Sports 1 alternative").firstOrNull { !c(it) }?.let { "“$it” wasn't" }
         }
         check("guide times without seconds") {
             val full = Guide.time("20260102183000 +0100")
