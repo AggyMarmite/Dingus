@@ -63,10 +63,11 @@ public static partial class Updater
 
     static async Task<Release> FromApiAsync()
     {
-        using var resp = await Client.GetAsync($"https://api.github.com/repos/{Repo}/releases/latest");
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20)); // (a check, not a download: no waiting for minutes)
+        using var resp = await Client.GetAsync($"https://api.github.com/repos/{Repo}/releases/latest", cts.Token);
         if (resp.StatusCode == System.Net.HttpStatusCode.NotFound) return null; // no releases yet
         resp.EnsureSuccessStatusCode();
-        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(cts.Token));
         var root = doc.RootElement;
         var tag = root.GetProperty("tag_name").GetString() ?? "";
         if (!Version.TryParse(tag.TrimStart('v', 'V'), out var v)) return null;
@@ -108,7 +109,7 @@ public static partial class Updater
         using var resp = await Client.GetAsync(r.InstallerUrl, HttpCompletionOption.ResponseHeadersRead);
         resp.EnsureSuccessStatusCode();
         long total = resp.Content.Headers.ContentLength ?? r.Size;
-        await using (var src = await resp.Content.ReadAsStreamAsync())
+        await using (var src = await Http.BodyAsync(resp, CancellationToken.None, TimeSpan.FromSeconds(45))) // (gone quiet: fails, so it can be tried again)
         await using (var dst = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 81920))
         {
             var buf = new byte[81920];

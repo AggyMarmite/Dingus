@@ -215,7 +215,14 @@ public sealed class TsTimeline
             {
                 // lost sync (a reconnect mid-packet): find the next packet start
                 int s = FindSync(data[i..]);
-                if (s < 0) break;
+                if (s < 0)
+                {
+                    // None in the next four packets' worth (as far as it looks): on past them, if there's more here to look in.
+                    if (data.Length - i <= Packet * 6) break;
+                    i += Packet * 4;
+                    skipped += Packet * 4;
+                    continue;
+                }
                 i += s;
                 skipped += s;
                 continue;

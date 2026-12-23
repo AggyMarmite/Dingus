@@ -75,7 +75,7 @@ public partial class App : Application
             else
             {
                 var exe = Environment.GetEnvironmentVariable("APPIMAGE") ?? Environment.ProcessPath;
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false });
+                System.Diagnostics.Process.Start(Os.Clean(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false }));
             }
         }
         catch (Exception ex) { Log.Error(ex); }

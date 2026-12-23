@@ -128,21 +128,28 @@ public static class RecordingService
         return r;
     }
 
+    /// <summary>Of the playlist in use (another's channel with the same number is a different channel).</summary>
+    static bool Here(Recording r) => r.PlaylistId == DataService.Instance.Active?.Id;
+
+    /// <summary>"  ·  from Home": the playlist a recording is from, when it isn't the one in use.</summary>
+    public static string From(Recording r) =>
+        !Here(r) && SettingsStore.Current.Playlists.FirstOrDefault(p => p.Id == r.PlaylistId) is { } p ? $"  ·  from {p.Name}" : "";
+
     public static bool IsScheduled(string channelId, DateTime start)
     {
-        lock (_items) return _items.Any(r => r.ChannelId == channelId && r.Start == start && (r.IsUpcoming || r.IsActive));
+        lock (_items) return _items.Any(r => r.ChannelId == channelId && r.Start == start && Here(r) && (r.IsUpcoming || r.IsActive));
     }
 
     public static Recording Find(string channelId, DateTime start)
     {
-        lock (_items) return _items.FirstOrDefault(r => r.ChannelId == channelId && r.Start == start && (r.IsUpcoming || r.IsActive));
+        lock (_items) return _items.FirstOrDefault(r => r.ChannelId == channelId && r.Start == start && Here(r) && (r.IsUpcoming || r.IsActive));
     }
 
     /// <summary>What's recording (or just about to) on the channel at <paramref name="now"/>: a time slot or the hour the
     /// player's Record button sets when there's no guide. A programme that has ended but is still in its extra minutes isn't.</summary>
     public static Recording OnNow(string channelId, DateTime now)
     {
-        lock (_items) return _items.FirstOrDefault(r => r.ChannelId == channelId && r.Start <= now && r.End > now && (r.IsUpcoming || r.IsActive));
+        lock (_items) return _items.FirstOrDefault(r => r.ChannelId == channelId && r.Start <= now && r.End > now && Here(r) && (r.IsUpcoming || r.IsActive));
     }
 
     /// <summary>Cancels a scheduled recording, or stops one that's running (what's recorded so far is kept).</summary>
@@ -202,7 +209,7 @@ public static class RecordingService
     public static int ConnectionsNeeded(DateTime from, DateTime until, Recording except = null)
     {
         lock (_items)
-            return _items.Count(r => r != except && (r.IsUpcoming || r.IsActive) && r.RecordFrom < until && r.RecordUntil > from) + 1;
+            return _items.Count(r => r != except && Here(r) && (r.IsUpcoming || r.IsActive) && r.RecordFrom < until && r.RecordUntil > from) + 1;
     }
 
     public static int MaxConnections => DataService.Instance.Catalog.Account?.MaxConnections ?? 0;

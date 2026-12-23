@@ -404,7 +404,8 @@ public partial class SettingsView : UserControl, IPage
         EpgUpdated.Text = p == null || p.LastEpgRefreshUtc == default
             ? "Never downloaded"
             : $"Last updated {Ago(p.LastEpgRefreshUtc)}";
-        PopulateGuideSources();
+        // (Not while you're changing an address: this runs whenever an update starts or ends, and what you'd typed went.)
+        if (GuideSourcesList.ItemsSource is not IEnumerable<GuideSourceItem> now || !now.Any(x => x.Editing)) PopulateGuideSources();
         EpgMatchText.Text = ds.Catalog.Channels.Count == 0
             ? ""
             : $"{ds.Epg.MatchedChannels:N0} of {ds.Catalog.Channels.Count:N0} channels have guide data.";
@@ -773,8 +774,10 @@ public partial class SettingsView : UserControl, IPage
         if (_vpnSync) return;
         S.VpnAutoFind = VpnAutoToggle.IsChecked == true;
         S.VpnConnectOnStart = VpnStartToggle.IsChecked == true;
+        bool kill = S.VpnKillSwitch;
         S.VpnKillSwitch = VpnKillToggle.IsChecked == true;
         SettingsStore.Save();
+        if (kill != S.VpnKillSwitch) Vpn.KillSwitchChanged();
     }
 
     async void PickLocation(Vpn.Location l)

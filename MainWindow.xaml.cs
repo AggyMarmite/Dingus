@@ -998,6 +998,7 @@ public partial class MainWindow : Window
         _nowChannel = identity;
         ch = identity;
         _vod = null;
+        HideUpNext(); // (or the next episode would start over the channel)
         StopExtras();
         SettingsStore.Current.LastChannelId = ch.Id;
         _guide.SetPreviewPlaying(true);
@@ -1913,7 +1914,9 @@ public partial class MainWindow : Window
         UpdateTaskbar(h);
         KeepAwake.Set(h.State is VLCState.Playing or VLCState.Buffering or VLCState.Opening);
         var now = DateTime.UtcNow;
-        bool progressed = h.DisplayedPictures != _lastShown || Math.Abs(h.TimeMs - _lastTime) > 200;
+        // (Only while it's playing: a stream being stopped goes back to nought, which isn't it getting going again.)
+        bool progressed = h.State is VLCState.Playing or VLCState.Buffering &&
+                          (h.DisplayedPictures != _lastShown || Math.Abs(h.TimeMs - _lastTime) > 200);
         int lostDelta = Math.Max(0, h.LostPictures - _lastLost);
         _lastShown = h.DisplayedPictures;
         _lastLost = h.LostPictures;
@@ -2247,7 +2250,14 @@ public partial class MainWindow : Window
             _currentUrl = DataService.Instance.UseActiveServer(url); // (it may be a backup that answered)
             _reconnects = 0;
             _reconnecting = _slotWaited = _triedBackup = false;
-            Dispatcher.InvokeAsync(Reconnect); // once the wait has finished
+            var back = _currentUrl;
+            Dispatcher.InvokeAsync(() => // once the wait has finished
+            {
+                if (_currentUrl != back) return;
+                // A merged channel starts from its best source again (going through them all is how it got here).
+                if (_nowLive && _variants.Count > 1) { _variantIdx = 0; if (PlayVariant()) ConfigureChrome(); }
+                else Reconnect();
+            });
             return true;
         }
         finally { _waitingForServer = false; }
@@ -2608,6 +2618,8 @@ public partial class MainWindow : Window
             case Key.Space:
             case Key.MediaPlayPause:
                 _svc?.TogglePause(); return true;
+            case Key.MediaStop:
+                StopPlayback(); return true;
             case Key.M:
             case Key.VolumeMute:
                 ToggleMute(); return true;

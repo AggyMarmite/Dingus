@@ -24,7 +24,8 @@ sealed class LinuxVpn : IVpnBackend
     {
         var psi = new ProcessStartInfo(Nmcli ?? "nmcli") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
         foreach (var a in args) psi.ArgumentList.Add(a);
-        using var p = Process.Start(psi)!;
+        psi.Environment["LC_ALL"] = "C"; // (its answers are read: in English, whatever your language)
+        using var p = Process.Start(Os.Clean(psi))!;
         var stdout = await p.StandardOutput.ReadToEndAsync();
         var stderr = await p.StandardError.ReadToEndAsync();
         await p.WaitForExitAsync();

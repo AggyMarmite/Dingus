@@ -266,8 +266,8 @@ public partial class HomeView : UserControl, IPage
 
         // Continue watching: films and episodes you stopped part-way through.
         var resume = HistoryStore.Recent("movie").Concat(HistoryStore.Recent("episode"))
-            .Where(e => e.CanResume && !DataService.Instance.IsHiddenEntry(e))
             .OrderByDescending(e => e.UpdatedUtc)
+            .Where(e => e.CanResume && !DataService.Instance.IsHiddenEntry(e))
             .Take(20)
             .Select(e => new HomeResumeCard
             {
@@ -343,7 +343,7 @@ public partial class HomeView : UserControl, IPage
 
         // 2. Films and episodes you're part-way through.
         foreach (var e in HistoryStore.Recent("movie").Concat(HistoryStore.Recent("episode"))
-                     .Where(e => e.CanResume && !ds.IsHiddenEntry(e)).OrderByDescending(e => e.UpdatedUtc).Take(2))
+                     .OrderByDescending(e => e.UpdatedUtc).Where(e => e.CanResume && !ds.IsHiddenEntry(e)).Take(2))
             slides.Add(ResumeSlide(e));
 
         // 3. What's on two of your favourites now.
@@ -367,6 +367,7 @@ public partial class HomeView : UserControl, IPage
         if (same)
         {
             ApplyText(_slides[_index]); // just refresh the times
+            if (_layer == null && _shown) Show(_index, animate: false); // (back on Home: the picture was let go of when you left)
             return;
         }
         int keep = currentKey == null ? -1 : _slides.FindIndex(s => s.Key == currentKey);
