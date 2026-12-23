@@ -32,10 +32,17 @@ object Ratings {
             val o = JSONObject(file.readText())
             for (k in o.keys()) o.optJSONObject(k)?.let { known[k] = Info(it.optString("a").ifEmpty { null }, it.optDouble("s").toFloat(), it.optInt("v")) } ?: run { known[k] = null }
         } catch (_: Exception) {}
+        // Once: see TitleLogos – some titles were looked up by half their name.
+        if (!known.containsKey(FRESH)) { known.clear(); known[FRESH] = null }
     }
 
+    private const val FRESH = "looked up by whole titles"
+    private val today: Int get() = (System.currentTimeMillis() / 86_400_000L).toInt()
+    /** Nothing found, or a score from only a few votes, over a week ago: looked up again (a new film has more by then). */
+    private fun due(k: String) = known.containsKey(k) && (known[k]?.votes ?: 0) < 50 && today - (known["t|$k"]?.votes ?: 0) >= 7
+
     /** Whether it's been looked up (found or not) – a lookup that failed isn't kept. */
-    fun knows(kind: String, item: VodItem): Boolean = synchronized(known) { load(); current(kind, item) && known.containsKey(key(kind, item)) }
+    fun knows(kind: String, item: VodItem): Boolean = synchronized(known) { load(); current(kind, item) && known.containsKey(key(kind, item)) && !due(key(kind, item)) }
 
     /** A title that names its country ("The Office (US)") looked up before that counted is looked up again (once). */
     private fun current(kind: String, item: VodItem) = item.country.isEmpty() || known.containsKey("c|" + key(kind, item))
@@ -47,7 +54,7 @@ object Ratings {
     suspend fun find(kind: String, item: VodItem, tmdbId: String?): Info? = withContext(Dispatchers.IO) {
         if (!TitleLogos.enabled && BuildConfig.TMDB_KEY.isBlank()) return@withContext null
         val k = key(kind, item)
-        synchronized(known) { load(); if (known.containsKey(k) && current(kind, item)) return@withContext known[k] }
+        synchronized(known) { load(); if (known.containsKey(k) && current(kind, item) && !due(k)) return@withContext known[k] }
         val type = if (kind == Vod.MOVIES) "movie" else "tv"
         val info = try {
             val id = tmdbId?.takeIf { it.isNotBlank() && it != "0" } ?: TitleLogos.search(type, item)
@@ -55,8 +62,8 @@ object Ratings {
                 val o = TitleLogos.get("/$type/$it?append_to_response=" + if (type == "movie") "release_dates" else "content_ratings")
                 Info(age(o, type), o.optDouble("vote_average").toFloat(), o.optInt("vote_count"))
             }
-        } catch (e: Exception) { return@withContext null } // (not remembered: tried again another time)
-        val copy = synchronized(known) { known[k] = info; if (item.country.isNotEmpty()) known["c|$k"] = null; HashMap(known) }
+        } catch (e: Exception) { return@withContext cached(kind, item) } // (not remembered: tried again another time)
+        val copy = synchronized(known) { known[k] = info; if ((info?.votes ?: 0) < 50) known["t|$k"] = Info(null, 0f, today) else known.remove("t|$k"); if (item.country.isNotEmpty()) known["c|$k"] = null; HashMap(known) }
         try {
             val out = JSONObject()
             for ((kk, v) in copy) out.put(kk, v?.let { JSONObject().put("a", it.age ?: "").put("s", it.score.toDouble()).put("v", it.votes) } ?: JSONObject.NULL)

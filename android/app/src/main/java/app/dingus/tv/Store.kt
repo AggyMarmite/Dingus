@@ -97,6 +97,30 @@ object Store {
 
     fun isFavourite(id: String): Boolean { favourites; return favSet.contains(id) }
 
+    /**
+     * The same for a channel as the guide shows it: with duplicates merged, a favourite on any of its versions counts –
+     * which one is best can change, and the star went with it.
+     */
+    fun isFavourite(c: Channel): Boolean = isFavourite(c.id) || Repo.versionIds(c).any { favSet.contains(it) }
+    fun toggleFavourite(c: Channel): Boolean {
+        if (!isFavourite(c)) return toggleFavourite(c.id)
+        val mine = Repo.versionIds(c) + c.id
+        favourites = favourites.filter { it !in mine }
+        return false
+    }
+
+    /** Channel ids that have changed (an M3U link's): everything you've set on the old ones moves to the new. */
+    fun renameChannelIds(new: Map<String, String>) {
+        fun List<String>.now() = map { new[it] ?: it }.distinct()
+        favourites = favourites.now(); recent = recent.now()
+        lastChannel?.let { l -> new[l]?.let { prefs.edit().putString(k("last"), it).apply() } }
+        try {
+            val o = JSONObject(channelEditsJson); val out = JSONObject()
+            o.keys().forEach { out.put(new[it] ?: it, o.get(it)) }
+            channelEditsJson = out.toString()
+        } catch (_: Exception) {}
+    }
+
     /** Adds or removes a favourite; true when it's now a favourite. */
     fun toggleFavourite(id: String): Boolean {
         val f = favourites.toMutableList()
@@ -209,12 +233,22 @@ object Store {
 
     /** Move a category one place up or down among [visible] (the list as shown). */
     fun moveCategory(kind: String, visible: List<String>, id: String, by: Int) {
-        val l = visible.toMutableList()
-        val i = l.indexOf(id)
+        val every = if (kind == "live") Repo.categories else Vod.cached(kind)?.categories ?: emptyList()
+        moved(ordered(kind, every) { it.id }.map { it.id }, visible, id, by)?.let { setCategoryOrder(kind, it) }
+    }
+
+    /**
+     * [all] the categories with [id] moved past its neighbour among the [visible] ones. Hidden ones keep their places –
+     * only the visible ones used to be remembered, so a hidden category came back at the bottom.
+     */
+    internal fun moved(all: List<String>, visible: List<String>, id: String, by: Int): List<String>? {
+        val i = visible.indexOf(id)
         val j = i + by
-        if (i < 0 || j < 0 || j >= l.size) return
-        l.add(j, l.removeAt(i))
-        setCategoryOrder(kind, l)
+        if (i < 0 || j < 0 || j >= visible.size) return null
+        val l = (if (all.containsAll(visible)) all else visible).toMutableList()
+        l.remove(id)
+        l.add(l.indexOf(visible[j]) + (if (by > 0) 1 else 0), id)
+        return l
     }
 
     /** Plain settings shared by every playlist (e.g. the VPN). */
@@ -359,7 +393,7 @@ object Store {
         val keys = if (key.startsWith("live:")) Repo.mergedMembers(key.substringAfter(':')).map { "live:$it" }.toSet() + key else setOf(key)
         hidden = if (on) hidden + keys else hidden - keys
         cachedHidden = null
-        if (key.startsWith("live:")) Repo.hiddenChanged()
+        if (key.startsWith("live:")) Repo.hiddenChanged() else Vod.hiddenChanged(key.substringBefore(':'))
     }
     @Volatile private var cachedHidden: Set<String>? = null
     private fun hiddenCache(): Set<String> = cachedHidden ?: hidden.also { cachedHidden = it }

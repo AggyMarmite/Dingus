@@ -189,6 +189,7 @@ class MainActivity : BaseActivity(), GuideGrid.Listener {
         if (i.getBooleanExtra("dingus_test_vpn_quick", false)) { Vpn.provider = Vpn.CONFIGS; scope.launch { Vpn.quickConnect() } }
         if (i.getBooleanExtra("dingus_test_vpn_off", false)) scope.launch { Vpn.disconnect() }
         if (i.getBooleanExtra("dingus_test_reminder", false)) Reminders.testSoon()
+        i.getStringExtra("dingus_test_checks")?.let { SelfCheck.run(it) }
         if (i.getBooleanExtra("dingus_test_refresh", false)) Store.playlist?.let { p -> scope.launch {
             val how = try { Repo.refreshChannels(p); "worked" } catch (e: Exception) { "failed" }
             Ui.test("test-refresh $how channels ${Repo.channels.size} categories ${Repo.categories.size}")
@@ -234,8 +235,9 @@ class MainActivity : BaseActivity(), GuideGrid.Listener {
             if (showCategoriesFirst && pendingPlay == null && Repo.channels.isNotEmpty()) { showCategoriesFirst = false; openCategories() }
             runPendingPlay()
             Vpn.startup() // (before anything goes online)
-            if (Repo.channels.isEmpty()) refresh(p, true)
-            else if (Store.takeOpenRefresh() || Store.refreshDue) refresh(p, false)
+            // (Its own job: leaving Live TV part way used to stop it, skip the guide and say it couldn't update.)
+            if (Repo.channels.isEmpty()) Background.scope.launch { refresh(p, true) }.join()
+            else if (Store.takeOpenRefresh() || Store.refreshDue) Background.scope.launch { refresh(p, false) }.join()
             runPendingPlay()
             maybeAutoPlay()
         }
@@ -258,7 +260,7 @@ class MainActivity : BaseActivity(), GuideGrid.Listener {
                 if (Repo.channels.isEmpty() && loadAttempts < 4) {
                     loadAttempts++
                     showEmpty("Waiting for the network…")
-                    handler.postDelayed({ if (!isFinishing) scope.launch { refresh(p, true) } }, 3_000L * loadAttempts)
+                    handler.postDelayed({ if (!isFinishing) Background.scope.launch { refresh(p, true) } }, 3_000L * loadAttempts)
                     return
                 }
                 if (Repo.channels.isEmpty()) showEmpty(Empty.text(this@MainActivity, Empty.OFFLINE, "Couldn't load your playlist", "${Net.friendly(e)}\n\nPress ◀ for settings."))
@@ -370,7 +372,10 @@ class MainActivity : BaseActivity(), GuideGrid.Listener {
         Logos.load(v, c.logo, Ui.dp(this, 58), ini)
     }
 
+    private var infoNow: Pair<Channel?, Programme?> = null to null
+
     private fun setInfo(c: Channel?, p: Programme?) {
+        infoNow = c to p
         val ch = findViewById<TextView>(R.id.infoChannel)
         val title = findViewById<TextView>(R.id.infoTitle)
         val time = findViewById<TextView>(R.id.infoTime)
@@ -596,12 +601,11 @@ class MainActivity : BaseActivity(), GuideGrid.Listener {
         })
         if (Store.preview && live.current?.id != c.id) items.add("Watch here" to { preview(c) })
         items.add("Watch full screen" to { goFullScreen(c) })
-        items.add((if (Store.isFavourite(c.id)) "Remove from Favourites" else "Add to Favourites") to { onFavourite(c) })
+        items.add((if (Store.isFavourite(c)) "Remove from Favourites" else "Add to Favourites") to { onFavourite(c) })
         if (Repo.sourceCount(c) > 1) items.add("⇄  Choose source" to SOURCES)
         items.add("Rename channel" to {
             Dialogs.input(this, "New name", c.name, "Channel name") { n ->
-                val e = ChannelEdits.all()[c.id]
-                ChannelEdits.set(c.id, ChannelEdits.Edit(n.ifEmpty { null }, e?.number, e?.hidden == true))
+                Repo.edit(c) { e -> ChannelEdits.Edit(n.ifEmpty { null }, e?.number, e?.hidden == true) }
                 Repo.reapply()
             }
         })
@@ -615,8 +619,7 @@ class MainActivity : BaseActivity(), GuideGrid.Listener {
             .setTitle("Hide “${c.name}”?")
             .setMessage("It won't show in the guide any more. You can bring it back in Settings → Edit channels.")
             .setPositiveButton("Hide") { _, _ ->
-                val e = ChannelEdits.all()[c.id]
-                ChannelEdits.set(c.id, ChannelEdits.Edit(e?.name, e?.number, true))
+                Repo.edit(c) { e -> ChannelEdits.Edit(e?.name, e?.number, true) }
                 Repo.reapply()
                 setStatus("${c.name} hidden  ·  Settings → Edit channels to show it again")
                 handler.postDelayed({ if (!loading) setStatus("") }, 3_500)
@@ -643,7 +646,7 @@ class MainActivity : BaseActivity(), GuideGrid.Listener {
             }
         }
         if (Repo.sourceCount(c) > 1) items.add("⇄  Choose source" to SOURCES)
-        items.add((if (Store.isFavourite(c.id)) "★  Remove from Favourites" else "★  Add to Favourites") to { onFavourite(c) })
+        items.add((if (Store.isFavourite(c)) "★  Remove from Favourites" else "★  Add to Favourites") to { onFavourite(c) })
         items.add("⊘  Hide channel" to { hideChannel(c) })
         mini(p?.title ?: c.name, if (p != null) "${c.name}  ·  ${Ui.span(p)}" else null, items, c)
         Ui.test("hold-menu ${c.name}")
@@ -651,7 +654,7 @@ class MainActivity : BaseActivity(), GuideGrid.Listener {
 
     private fun onFavourite(c: Channel) {
         grid.invalidate()
-        val on = Store.toggleFavourite(c.id)
+        val on = Store.toggleFavourite(c)
         catAdapter.set(Repo.sideCategories())
         catAdapter.selected(current)
         setStatus(if (on) "Added ${c.name} to Favourites" else "Removed ${c.name} from Favourites")
@@ -715,7 +718,7 @@ class MainActivity : BaseActivity(), GuideGrid.Listener {
     private fun refreshGuideOnly() {
         if (loading) return
         loading = true
-        scope.launch {
+        Background.scope.launch {
             try {
                 setStatus("Updating the TV guide…"); Notice.working("Updating TV guide…")
                 Repo.refreshGuide(); setStatus(""); Notice.done("TV guide updated"); Ui.test("guide ${Repo.guideChannels}")
@@ -739,12 +742,13 @@ class MainActivity : BaseActivity(), GuideGrid.Listener {
     private val tick = object : Runnable {
         override fun run() {
             grid.refresh()
+            infoNow.let { (c, p) -> if (p != null) setInfo(c, p) } // ("12 min left" and its bar move along)
             if (!loading) Repo.keepGuideFresh()
             // Left open for a long time: update when it's due (your choice in Settings).
             val p = Store.playlist
             if (p != null && !loading && Repo.channels.isNotEmpty() && Store.refreshDue && System.currentTimeMillis() - lastAutoRefresh > 15 * 60_000L) {
                 lastAutoRefresh = System.currentTimeMillis() // (if it fails, try again in a while rather than every minute)
-                scope.launch { refresh(p, false) }
+                Background.scope.launch { refresh(p, false) }
             }
             handler.postDelayed(this, 60_000L - System.currentTimeMillis() % 60_000L)
         }

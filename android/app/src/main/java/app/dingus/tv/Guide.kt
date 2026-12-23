@@ -16,6 +16,7 @@ object Guide {
     fun norm(name: String): String {
         var s = name.lowercase()
         s = s.replace(prefixRx, "")
+        s = s.replace(plusRx, " plus$1 ") // ("ITV2+1" is a channel of its own, an hour behind – not ITV2)
         s = s.replace(qualityRx, "")
         s = s.replace(smallRx, "")   // "Comedy Central ᶠᴴᴰ": small raised letters are always a quality tag
         return s.filter { it.isLetterOrDigit() }
@@ -24,7 +25,8 @@ object Guide {
     // (Made once, not for every name in the guide.)
     private val prefixRx = Regex("""^\s*([a-z]{2,4})\s*[|:\-]\s*""")
     private val smallRx = Regex("[\u1D00-\u1DBF\u02B0-\u02FF\u2070-\u209F]+")
-    private val qualityRx = Regex("""\b(uhd|fhd|hd|sd|4k|hevc|h265|1080p|720p|50fps|backup|\+1)\b""")
+    private val qualityRx = Regex("""\b(uhd|fhd|hd|sd|4k|hevc|h265|1080p|720p|50fps|backup)\b""")
+    private val plusRx = Regex("""\s*\+\s*([12])(?!\d)""")
 
     fun parse(input: InputStream, channels: List<Channel>, hoursAhead: Int = 14, hoursBack: Int = 1): Parsed {
         val now = System.currentTimeMillis()
@@ -98,6 +100,17 @@ object Guide {
                 }
             }
             ev = p.next()
+        }
+        // A "+1" channel the guide doesn't have: the main channel's listings, an hour (or two) later.
+        for (c in channels) {
+            if (keysByChannel.containsKey(c.id)) continue
+            val n = norm(c.name)
+            val hours = n.takeLast(1).toIntOrNull()?.takeIf { n.dropLast(1).endsWith("plus") } ?: continue
+            val main = byName[n.removeSuffix("plus$hours")]?.firstNotNullOfOrNull { keysByChannel[it.id] } ?: continue
+            val key = "$main plus$hours"
+            if (!progs.containsKey(key)) progs[key] = ArrayList(progs[main]?.map { Programme(it.start + hours * 3_600_000L, it.stop + hours * 3_600_000L, it.title, it.desc, it.genre) } ?: continue)
+            keysByChannel[c.id] = key
+            logos[c.id] ?: byName[n.removeSuffix("plus$hours")]?.firstNotNullOfOrNull { logos[it.id] }?.let { logos[c.id] = it }
         }
         val out = HashMap<String, Array<Programme>>(progs.size * 2)
         for ((k, v) in progs) {

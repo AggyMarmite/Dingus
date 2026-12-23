@@ -680,9 +680,10 @@ class SettingsActivity : BaseActivity() {
     private fun refresh() {
         val p = Store.playlist ?: return
         if (refreshing) return
+        val row = refreshRow ?: return
         refreshing = true
-        scope.launch {
-            val row = refreshRow ?: return@launch
+        // (Carries on if you leave Settings: it used to stop part way, skip the guide and say it couldn't update.)
+        Background.scope.launch {
             try {
                 sub(row, "Updating channels…")
                 Notice.working("Updating playlist & TV guide…")
@@ -692,7 +693,7 @@ class SettingsActivity : BaseActivity() {
                 Repo.refreshGuide()
                 doneRefreshing()
                 Notice.updateDone("Playlist & TV guide updated")
-                update()
+                if (!isDestroyed) update()
             } catch (e: Exception) {
                 doneRefreshing()
                 Notice.updateDone(Failover.updateFailed(e), 8_000)
@@ -724,7 +725,7 @@ class SettingsActivity : BaseActivity() {
         if (refreshing) { if (!force) guideAgain = true; return }
         refreshing = true
         if (force) Store.guideLoadedAt = 0
-        scope.launch {
+        Background.scope.launch {
             val row = guideRow ?: refreshRow
             try {
                 row?.let { sub(it, "Updating the TV guide…") }
@@ -732,7 +733,7 @@ class SettingsActivity : BaseActivity() {
                 Repo.refreshGuide()
                 doneRefreshing()
                 if (force) { Notice.done("TV guide updated"); Ui.test("guide-updated") }
-                update()
+                if (!isDestroyed) update()
             } catch (e: Exception) {
                 doneRefreshing()
                 if (force) Notice.done("Couldn't update the TV guide: ${Net.friendly(e)}", 6_000)
@@ -848,6 +849,7 @@ object Playlists {
 
     fun remove(a: android.app.Activity, id: String) {
         val wasActive = id == Store.activeId
+        Reminders.forgetPlaylist(id)
         if (wasActive) Store.playlist = null else Store.playlists = Store.playlists.filter { it.id != id }
         File(a.filesDir, "p_$id").deleteRecursively()
         if (android.os.Build.VERSION.SDK_INT >= 24) a.deleteSharedPreferences("progress_$id")

@@ -52,8 +52,8 @@ object Updater {
         return false
     }
 
-    private fun latest(): Release? {
-        val c = open(api)
+    internal fun latest(from: String = api, byTag: Boolean = false): Release? {
+        val c = open(from)
         val o = c.inputStream.use { JSONObject(it.readBytes().toString(Charsets.UTF_8)) }
         val tag = o.optString("tag_name").ifEmpty { return null }
         val assets = o.optJSONArray("assets") ?: return null
@@ -62,6 +62,17 @@ object Updater {
             if (a.optString("name").endsWith(".apk", true)) {
                 return Release(tag.trimStart('v', 'V'), a.optString("browser_download_url"), o.optString("body"))
             }
+        }
+        if (byTag) return null
+        // The newest release had nothing for the Fire TV, so it has no app of its own: firetv-version.txt in it says which
+        // release has the current one. (Without this, a Fire TV that had missed that release was told it was up to date.)
+        for (i in 0 until assets.length()) {
+            val a = assets.getJSONObject(i)
+            if (a.optString("name") != "firetv-version.txt") continue
+            val v = open(a.optString("browser_download_url")).inputStream.use { it.readBytes().toString(Charsets.UTF_8) }.trim().trimStart('v', 'V')
+            if (!Regex("""\d+(\.\d+)*""").matches(v) || !newer(v, BuildConfig.VERSION_NAME)) return null
+            Ui.test("update-from-earlier-release $v")
+            return latest(from.removeSuffix("/latest") + "/tags/v$v", byTag = true)
         }
         return null
     }

@@ -62,8 +62,13 @@ class AddPlaylistActivity : BaseActivity() {
             findViewById<View>(R.id.remove).apply {
                 visibility = View.VISIBLE
                 setOnClickListener {
-                    Playlists.remove(this@AddPlaylistActivity, existing.id)
-                    finish()
+                    Dialogs.builder(this@AddPlaylistActivity).setTitle("Remove “${existing.name}”?")
+                        .setMessage("Its channels, favourites and history on this device are removed too.")
+                        .setPositiveButton("Remove") { _, _ -> Playlists.remove(this@AddPlaylistActivity, existing.id); finish() }
+                        .setNegativeButton("Cancel", null)
+                        .show()
+                        .getButton(android.app.AlertDialog.BUTTON_NEGATIVE)?.requestFocus()
+                    Ui.test("remove-playlist asked")
                 }
             }
         } else {

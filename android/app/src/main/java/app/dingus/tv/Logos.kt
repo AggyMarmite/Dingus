@@ -250,10 +250,10 @@ class ImageCache(private val name: String, megabytes: Int, private val config: B
         }
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(f.path, o)
-        if (o.outHeight <= 0) return null
+        if (o.outHeight <= 0) { f.delete(); return null } // (not a picture – an error page, say: not kept, so it's asked for again)
         var sample = 1
         while (o.outHeight / (sample * 2) >= heightPx) sample *= 2
-        val b = BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = config }) ?: return null
+        val b = BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = config }) ?: run { f.delete(); return null }
         if (!exact) return b
         // Logos: down to the size they're shown at (no bigger than needed: more stay in memory, so they're there next time).
         val scale = minOf(1f, heightPx.toFloat() / b.height, heightPx * 2.4f / b.width)

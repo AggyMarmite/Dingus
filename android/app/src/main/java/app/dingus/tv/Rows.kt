@@ -83,6 +83,19 @@ class RowsAdapter(
         }
     }
 
+    /** The channel cards on screen brought up to date (the programme on now, its picture and bar), each where it is. */
+    fun refreshNow(list: RecyclerView) {
+        for (i in 0 until list.childCount) {
+            val h = list.getChildViewHolder(list.getChildAt(i)) as? H ?: continue
+            val cards = h.cards ?: continue
+            for (j in 0 until h.list.childCount) {
+                val c = h.list.getChildViewHolder(h.list.getChildAt(j))
+                val at = c.bindingAdapterPosition
+                if (at in cards.cards.indices && (cards.cards[at] is Card.Live || cards.cards[at] is Card.Show)) cards.redo(c, at)
+            }
+        }
+    }
+
     class H(v: View) : RecyclerView.ViewHolder(v) {
         val title: TextView = v.findViewById(R.id.rowTitle)
         val list: RecyclerView = v.findViewById(R.id.rowList)
@@ -175,6 +188,9 @@ class RowsAdapter(
             val titleArt: ImageView? = v.findViewById(R.id.titleArt)
             val titleText: TextView? = v.findViewById(R.id.titleText)
         }
+
+        @Suppress("UNCHECKED_CAST")
+        fun redo(c: RecyclerView.ViewHolder, at: Int) = onBindViewHolder(c as CardsAdapter.C, at)
 
         override fun getItemCount() = cards.size
         override fun getItemViewType(position: Int) = when (cards[position]) { is Card.Title -> if (wide) 4 else 0; is Card.Live, is Card.Show -> 1; is Card.SeeAll -> if ((cards[position] as Card.SeeAll).chip) 3 else 2 }

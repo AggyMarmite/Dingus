@@ -81,7 +81,7 @@ class VpnControls(
     fun statusLine() = when (Vpn.status) {
         Vpn.Status.ON -> "On  ·  ${Vpn.connectedTo?.label ?: ""}  ·  ${providerName()}  ·  OK to turn off"
         Vpn.Status.CONNECTING -> "Connecting to ${Vpn.message}…"
-        Vpn.Status.ERROR -> "Off  ·  ${Vpn.message}"
+        Vpn.Status.ERROR -> if (Vpn.tryingAgain) "Not connected  ·  still trying  ·  OK to turn off" else "Off  ·  ${Vpn.message}"
         Vpn.Status.OFF -> if (Vpn.ready) "Off  ·  press OK to connect" else "Off  ·  set it up in More VPN settings first"
     }
 
@@ -112,7 +112,8 @@ class VpnControls(
     // ------------------------------------------------------------------ actions
 
     fun toggle() {
-        if (Vpn.status == Vpn.Status.ON || Vpn.status == Vpn.Status.CONNECTING) { scope.launch { Vpn.disconnect() }; return }
+        // (Between tries at reconnecting it's neither on nor connecting, but still meant to be on: OK turns it off then too.)
+        if (Vpn.status == Vpn.Status.ON || Vpn.status == Vpn.Status.CONNECTING || Vpn.tryingAgain) { scope.launch { Vpn.disconnect() }; return }
         connect(null)
     }
 
@@ -130,7 +131,7 @@ class VpnControls(
         }
         scope.launch {
             val err = Vpn.connectOrNearby(loc)
-            if (err != null) Dialogs.builder(a).setTitle("Couldn't connect").setMessage(err).setPositiveButton("OK", null).show()
+            if (err != null && err != Vpn.TURNED_OFF) Dialogs.builder(a).setTitle("Couldn't connect").setMessage(err).setPositiveButton("OK", null).show()
         }
     }
 

@@ -90,6 +90,13 @@ class H(http.server.SimpleHTTPRequestHandler):
             body = ('{"tag_name":"v99.0.0","body":"- Test update\\n- Another line","assets":[{"name":"Dingus.apk",'
                     f'"browser_download_url":"{HOST}/Dingus.apk"' + '}]}').encode()
             return self.send(body, "application/json")
+        # The newest release has nothing for the Fire TV: it says which one has (firetv-version.txt).
+        if self.path == "/releases/latest":
+            return self.send(('{"tag_name":"v99.0.0","body":"- PC only","assets":[{"name":"Dingus-Setup-99.0.0.exe","browser_download_url":"x"},{"name":"firetv-version.txt",'
+                              f'"browser_download_url":"{HOST}/firetv-version.txt"' + '}]}').encode(), "application/json")
+        if self.path == "/firetv-version.txt": return self.send(b"98.0.0\n", "text/plain")
+        if self.path == "/releases/tags/v98.0.0":
+            return self.send(('{"tag_name":"v98.0.0","body":"- TV","assets":[{"name":"Dingus.apk",' + f'"browser_download_url":"{HOST}/Dingus.apk"' + '}]}').encode(), "application/json")
         return super().do_GET()
     def live(self):
         """Plays the test video like a real live channel: at its own speed, round and round, until the app hangs up."""

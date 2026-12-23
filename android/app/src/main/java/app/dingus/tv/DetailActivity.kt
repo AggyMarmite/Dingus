@@ -226,7 +226,7 @@ class DetailActivity : BaseActivity() {
             row.removeAllViews()
             for (s in seasons) {
                 val b = LayoutInflater.from(this).inflate(R.layout.item_season, row, false) as TextView
-                b.text = if (s > 0) "Season $s" else "Episodes"
+                b.text = if (s > 0) "Season $s" else if (seasons.size > 1) "Specials" else "Episodes"
                 b.tag = s
                 // A season changes only with OK (highlighting one while moving about no longer switches it).
                 b.setOnClickListener { showSeason(s); focusEpisode() }

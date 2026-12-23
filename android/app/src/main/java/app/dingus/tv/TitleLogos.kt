@@ -29,7 +29,14 @@ object TitleLogos {
         if (loaded) return
         loaded = true
         try { val o = JSONObject(file.readText()); o.keys().forEach { known[it] = o.getString(it) } } catch (_: Exception) {}
+        // Once: titles like "NCIS: Los Angeles" were looked up as "Los Angeles" – everything's looked up afresh as it's shown.
+        if (!known.containsKey(FRESH)) { known.clear(); known[FRESH] = "" }
     }
+
+    private const val FRESH = "looked up by whole titles"
+    private val today: Int get() = (System.currentTimeMillis() / 86_400_000L).toInt()
+    /** No logo was found over a week ago: worth another look (a new film gets one later on). */
+    private fun due(k: String) = known[k]?.isEmpty() == true && today - (known["t|$k"]?.toIntOrNull() ?: 0) >= 7
 
     private fun save() {
         try { file.writeText(JSONObject(known as Map<*, *>).toString()) } catch (_: Exception) {}
@@ -38,7 +45,7 @@ object TitleLogos {
     private fun keyFor(kind: String, item: VodItem) = "$kind:${item.id}"
 
     /** Whether the logo's been looked up (found or not). */
-    fun knowsLogo(kind: String, item: VodItem): Boolean = synchronized(known) { load(); current(kind, item) && known.containsKey(keyFor(kind, item)) }
+    fun knowsLogo(kind: String, item: VodItem): Boolean = synchronized(known) { load(); keyFor(kind, item).let { k -> current(kind, item) && known.containsKey(k) && !due(k) } }
 
     /**
      * A title that names its country ("The Office (US)") was looked up before that counted – maybe the wrong one:
@@ -56,14 +63,14 @@ object TitleLogos {
         if (!enabled) return null
         val k = keyFor(kind, item)
         // (Looked up before backgrounds were kept too: look again, once, to get the background.)
-        synchronized(known) { load(); if (known.containsKey("bg|$k") && current(kind, item)) known[k]?.let { return it.ifEmpty { null } } }
+        synchronized(known) { load(); if (known.containsKey("bg|$k") && current(kind, item) && !due(k)) known[k]?.let { return it.ifEmpty { null } } }
         val type = if (kind == Vod.MOVIES) "movie" else "tv"
         var bg: String? = null
         val url = try {
             val id = tmdbId?.takeIf { it.isNotBlank() && it != "0" } ?: search(type, item)
             id?.let { val (l, b) = images(type, it); bg = b; l }
         } catch (e: Exception) { return null } // not remembered: try again another time
-        val copy = synchronized(known) { known[k] = url ?: ""; known["bg|$k"] = bg ?: ""; if (item.country.isNotEmpty()) known["c|$k"] = ""; HashMap(known) }
+        val copy = synchronized(known) { known[k] = url ?: ""; if (url == null) known["t|$k"] = today.toString() else known.remove("t|$k"); known["bg|$k"] = bg ?: ""; if (item.country.isNotEmpty()) known["c|$k"] = ""; HashMap(known) }
         synchronized(this) { try { file.writeText(JSONObject(copy as Map<*, *>).toString()) } catch (_: Exception) {} }
         Ui.test("title-logo ${item.name} ${if (url != null) "found" else "none"}")
         return url
@@ -173,7 +180,7 @@ object TitleLogos {
     }
 
     /** The background picture found with the logo (a programme's or film's still, without text where there's one). */
-    fun knowsBackdrop(kind: String, item: VodItem): Boolean = synchronized(known) { load(); current(kind, item) && known.containsKey("bg|${keyFor(kind, item)}") }
+    fun knowsBackdrop(kind: String, item: VodItem): Boolean = synchronized(known) { load(); current(kind, item) && known.containsKey("bg|${keyFor(kind, item)}") && !due(keyFor(kind, item)) }
     fun cachedBackdrop(kind: String, item: VodItem): String? = synchronized(known) { load(); if (!current(kind, item)) null else known["bg|${keyFor(kind, item)}"]?.ifEmpty { null } }
 
     /** The logo and a background picture, from one look-up. */

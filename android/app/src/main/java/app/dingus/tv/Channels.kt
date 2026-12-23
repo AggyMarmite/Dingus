@@ -20,12 +20,13 @@ object Merge {
     fun clear() = keys.clear()
 
     /** Same key = same channel; empty = never merged. Worked out once per channel name. */
-    fun key(c: Channel): String = keys.getOrPut(c.name) { computeKey(c) }
+    // (By the name the playlist gives it: one you've renamed is still the same channel as its other versions.)
+    fun key(c: Channel): String = Repo.playlistName(c).let { n -> keys.getOrPut(n) { computeKey(n) } }
 
-    private fun computeKey(c: Channel): String {
-        val m = countryRx.find(c.name)
+    private fun computeKey(name: String): String {
+        val m = countryRx.find(name)
         val country = m?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }?.lowercase() ?: ""
-        val core = Guide.norm(backupRx.replace(c.name, " "))
+        val core = Guide.norm(backupRx.replace(name, " "))
         return if (core.length < 2) "" else "$country|$core"
     }
 

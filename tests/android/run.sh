@@ -47,6 +47,11 @@ check "channels 3 categories 2" 60 "playlist loaded (3 channels, 2 categories)"
 check "notice-done Playlist & TV guide updated" 60 "a note says when the playlist and guide have updated"
 check "guide 3" 60 "guide read for all 3 channels"
 sleep 3; shot 01-guide
+# Things that only go wrong with particular names, lists or releases, checked inside the app.
+adb shell am start -n $PKG/.MainActivity --es dingus_test_checks http://10.0.2.2:8000
+check "selfcheck done" 30 "the quick checks ran"
+for c in "titles" "specials last" "moving a category" "channel ids in an M3U link" "\+1 channels" "an update in an earlier release"; do check "selfcheck ok $c" 2 "quick check: ${c#\\}"; done
+adb logcat -d -s DINGUS-TEST:I | grep "selfcheck WRONG" | sed 's/^/::notice title=selfcheck::/'
 if adb logcat -d -s DINGUS-TEST:I | grep -q "preview "; then
   echo "FAIL nothing plays until you choose a channel" >> "$OUT/result.txt"; fail=1
 else echo "PASS nothing plays until you choose a channel" >> "$OUT/result.txt"; fi

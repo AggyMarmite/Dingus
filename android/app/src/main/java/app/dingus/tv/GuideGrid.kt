@@ -445,7 +445,7 @@ class GuideGrid(ctx: Context, attrs: AttributeSet?) : View(ctx, attrs) {
             canvas.drawText(Ui.initials(c.name), logoX + logoW / 2, mid + 4 * d, subP)
             subP.textAlign = Paint.Align.LEFT
         }
-        val fav = Store.isFavourite(c.id)
+        val fav = Store.isFavourite(c)
         val playing = c.id == playingId
         val nameX = logoX + logoW + 10 * d
         val nameW = chanW - nameX - pad - (if (fav) 16 * d else 0f) - (if (playing) 16 * d else 0f)

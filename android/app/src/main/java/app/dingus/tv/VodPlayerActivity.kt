@@ -68,6 +68,11 @@ class VodPlayerActivity : BaseActivity() {
     private var index = 0
     private var fromStart = false
     private var retries = 0
+    private var errorPos = -1_000_000L
+    private var errorAt = 0L
+    /** It's played at least once since it was opened: what the file is isn't in question. */
+    private var everPlayed = false
+    private var skippedOver = 0
     private var resumeAt = -1L
     private var upNextDismissed = -1
     private var triedBackup = false
@@ -149,7 +154,7 @@ class VodPlayerActivity : BaseActivity() {
                     Player.STATE_BUFFERING -> if (rendered && skipTo < 0 && !afterSkip && player?.playWhenReady == true) { Ui.test("vod-rebuffer"); SlowVpn.onBuffering(this@VodPlayerActivity, "vod:${ids[index]}") }
                     Player.STATE_READY -> {
                         afterSkip = false
-                        retries = 0; triedBackup = false
+                        everPlayed = true
                         message.text = ""
                         if (!rendered) { handler.removeCallbacks(noPicture); handler.postDelayed(noPicture, 4_000) }
                         Ui.test("vod-playing ${titles[index]}")
@@ -174,7 +179,12 @@ class VodPlayerActivity : BaseActivity() {
             override fun onPlayerError(error: PlaybackException) {
                 Ui.test("vod-error ${error.errorCodeName}")
                 val pos = player?.currentPosition ?: 0
-                if (Players.unrecognised(error) && guess < 2) { guess++; Ui.test("vod-format-guess $guess"); open(pos); return }
+                // Counted afresh only somewhere else in the film, or much later. (Starting to play again used to be enough,
+                // so a damaged spot was reconnected to for ever.)
+                val now = System.currentTimeMillis()
+                if (kotlin.math.abs(pos - errorPos) > 10_000L || now - errorAt > 10 * 60_000L) { retries = 0; triedBackup = false; signedInRetry = false }
+                errorPos = pos; errorAt = now
+                if (Players.unrecognised(error) && guess < 2 && !everPlayed) { guess++; Ui.test("vod-format-guess $guess"); open(pos); return }
                 if (Players.refused(error) && !signedInRetry) {
                     // Refused (403), the first time: check the subscription (what fixed it by hand), then try again.
                     signedInRetry = true
@@ -198,6 +208,12 @@ class VodPlayerActivity : BaseActivity() {
                         val ok = Failover.recover()
                         runOnUiThread { if (ok) { retries = 0; open(pos) } else { message.text = cantPlay(error); Failover.vpnElsewhere() } }
                     }.start()
+                } else if (everPlayed && !Players.network(error) && skippedOver < 5 && pos > 0 && (player?.duration ?: 0) > pos + 30_000) {
+                    // It's this spot in the file, not the connection: on past it.
+                    skippedOver++; retries = 0
+                    message.text = "Skipping a damaged part…"
+                    Ui.test("vod-skip-damaged $pos")
+                    handler.postDelayed({ open(pos + 10_000) }, 500)
                 } else {
                     message.text = cantPlay(error)
                     if (Players.serverDown(error) || Players.refused(error) || Players.network(error)) {
@@ -415,7 +431,7 @@ class VodPlayerActivity : BaseActivity() {
         savePosition()
         index = i
         resumeAt = -1
-        guess = 0; retries = 0; triedBackup = false; skipTo = -1L
+        guess = 0; retries = 0; triedBackup = false; skipTo = -1L; everPlayed = false; skippedOver = 0; errorPos = -1_000_000L
         upNext.visibility = View.GONE
         closeEpisodes()
         Ui.test("vod-episode $i")

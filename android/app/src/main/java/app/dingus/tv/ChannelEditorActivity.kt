@@ -39,7 +39,7 @@ class ChannelEditorActivity : BaseActivity() {
         current = id
         cats.select(id)
         val all = Repo.allForEditing()
-        adapter.set(if (id == Repo.ALL) all else all.filter { it.categoryId == id })
+        adapter.set(if (id == Repo.ALL) all else Repo.mergedMembers(id).toHashSet().let { ids -> all.filter { it.categoryId in ids } })
         findViewById<TextView>(R.id.title).text = cats.items.firstOrNull { it.id == id }?.name ?: ""
     }
 

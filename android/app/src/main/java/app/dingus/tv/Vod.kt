@@ -62,7 +62,10 @@ object Vod {
     /** Coming soon (TMDB's upcoming titles, with alerts): a category of its own. */
     const val COMING = "\u0001coming"
 
-    class Library(val categories: List<Category>, val items: List<VodItem>, val loadedAt: Long) {
+    class Library(val categories: List<Category>, val all: List<VodItem>, val loadedAt: Long, kind: String? = null) {
+        /** What shows: not the ones that are only in categories you've hidden ([all] still has those, until the next update). */
+        val items: List<VodItem> = if (kind == null || categories.none { Store.isHidden("$kind:${it.id}") }) all
+            else all.filter { m -> m.categories.any { !Store.isHidden("$kind:$it") } }
         // (A film filed under several categories is in each of them – it was only in its first, so a category like
         // "Broadway / musical" showed one film where other apps show lots.)
         val byCategory: Map<String, List<VodItem>> by lazy {
@@ -106,6 +109,14 @@ object Vod {
     val available: Boolean get() = Store.playlist?.type == "xtream"
 
     fun cached(kind: String): Library? = libs[kind]
+
+    /** A category was hidden or shown again: All films, Recently added, Trending and Search follow straight away, not at the next update. */
+    fun hiddenChanged(kind: String) {
+        val lib = libs[kind] ?: return
+        val fresh = Library(lib.categories, lib.all, lib.loadedAt, kind)
+        libs = HashMap(libs).apply { put(kind, fresh) }
+        Background.scope.launch(Dispatchers.Default) { warm(kind, fresh); changedListeners.forEach { try { it(kind) } catch (_: Exception) {} } }
+    }
 
     /** The saved copy only (never the network): quick, for showing something straight away. */
     suspend fun loadSaved(kind: String): Library? = withContext(Dispatchers.IO) {
@@ -405,7 +416,7 @@ object Vod {
                 enrich(kind, api + listAction)
             }
         }
-        return Library(cats, items, at)
+        return Library(cats, items, at, kind)
     }
 
     /**
@@ -495,7 +506,7 @@ object Vod {
             }
         }
         if (!changed || libs[kind] !== lib) return
-        val fresh = Library(lib.categories, ArrayList(byId.values), lib.loadedAt)
+        val fresh = Library(lib.categories, ArrayList(byId.values), lib.loadedAt, kind)
         libs = HashMap(libs).apply { put(kind, fresh) }
         warm(kind, fresh)
         try { write(kind, fresh) } catch (e: Exception) { Log.w("Dingus", "save $kind", e) }
@@ -513,7 +524,7 @@ object Vod {
         val changed = more.size != now.items.size || more.zip(now.items).any { (a, b) -> a.id != b.id || a.categories != b.categories }
         if (!changed) return
         // The full set now (anything no longer in any list is gone).
-        val fresh = Library(lib.categories, more, lib.loadedAt)
+        val fresh = Library(lib.categories, more, lib.loadedAt, kind)
         libs = HashMap(libs).apply { put(kind, fresh) }
         warm(kind, fresh)
         try { write(kind, fresh) } catch (e: Exception) { Log.w("Dingus", "save $kind", e) }
@@ -589,7 +600,11 @@ object Vod {
     private val yearRx = Regex("""(19|20)\d\d""")
 
     // "EN - ", "UK| ", "[EN] ", "|EN| " at the start; quality tags and "(2021)" at the end (the year is shown separately).
-    private val prefixRx = Regex("""^\s*(?:\[[A-Za-z]{2,5}]\s*[|:\-–]?\s*|\|[A-Za-z]{2,5}\|\s*|[A-Z]{2,5}\s*[|:]\s*|[A-Z]{2,5}\s+[-–]\s+)""")
+    // Before a colon or dash only the tags providers really use count: any capitals did, which cut "NCIS: Los Angeles" to
+    // "Los Angeles" and "CSI: Miami" to "Miami". (The same list as the desktop app.)
+    private const val TAG = "(?:EN|ENG|UK|GB|US|USA|CA|AU|NZ|IE|FR|FRE|VF|VO|VOST|DE|GER|AT|CH|ES|SPA|LAT|MX|AR|CO|CL|PE|IT|ITA|PT|POR|BR|NL|BE|SE|NO|DK|FI|IS|SC|NORDIC|PL|CZ|SK|HU|RO|BG|" +
+        "GR|TR|RU|UA|EX|EXYU|HR|RS|SR|BA|SI|MK|AL|IL|IR|KU|AF|AE|SA|EG|MA|IN|HI|PK|PH|CN|JP|KR|TH|VN|NF|AMZ|DSNP|ATVP|HMAX|PMTP|4K|UHD|FHD|HD|HEVC|3D|VIP|MULTI)"
+    private val prefixRx = Regex("^\\s*(?:\\[\\s*$TAG\\s*]\\s*[|:\\-–]?\\s*|\\|[A-Za-z]{2,5}\\|\\s*|(?:[A-Za-z]{2,5}|4K|3D)\\s*\\|\\s*|(?!IT\\s*:\\s*(?:CHAPTER|Chapter))$TAG(?:-$TAG)?(?:\\s*:\\s*|\\s*[-–]\\s+))(?=\\S)")
     // (Also a country or language tag in brackets – "(US)", "(FRE)", "[MULTI-SUB]" – which kept a title from being found
     // on TMDB, so it had no logo: "12 12 12 (2026) (US)".)
     private val suffixRx = Regex("""\s*[\[(]?(?:4k|uhd|2160p|1080p|720p|fhd|hd|multi|sub|dub|multi[- ]?sub|vostfr|subbed|dubbed)[\])]?\s*$|\s*\(\d{4}\)\s*$|(?-i:\s*[\[(][A-Z]{2,3}[\])]\s*$)|(?-i:\s*[\[(](?:[A-Z]{2,3}[ /,+-]+)+[A-Z]{2,3}[\])]\s*$)""", RegexOption.IGNORE_CASE)
@@ -708,7 +723,7 @@ object Vod {
                 is JSONObject -> addEpisode(eps, g, 0)
             }
         }
-        eps.sortWith(compareBy({ it.season }, { it.number }))
+        inOrder(eps)
         return Details(
             title = s("name", "title")?.let { clean(it) }, plot = s("plot", "description"), cast = s("cast", "actors"),
             director = s("director"), genre = s("genre"),
@@ -718,6 +733,9 @@ object Vod {
             tmdbId = s("tmdb_id", "tmdb"),
         )
     }
+
+    /** Watch order: the seasons in turn, specials (season 0) last – they came first, so Play on a new show started a special. */
+    internal fun inOrder(eps: MutableList<Episode>) = eps.sortWith(compareBy({ if (it.season == 0) Int.MAX_VALUE else it.season }, { it.number }))
 
     private fun addEpisodes(out: MutableList<Episode>, a: JSONArray, season: Int) {
         for (i in 0 until a.length()) (a.opt(i) as? JSONObject)?.let { addEpisode(out, it, season) }
@@ -770,7 +788,7 @@ object Vod {
                 VodItem(m.id, m.name, m.poster, m.categoryId, m.rating, m.year, m.ext, m.added, m.tmdb, m.categories + categoryId, m.country) else m)
         }
         for (id in missing) if (id !in known) got[id]?.let { items.add(it) }
-        val fresh = Library(lib.categories, items, lib.loadedAt)
+        val fresh = Library(lib.categories, items, lib.loadedAt, kind)
         if (libs[kind] !== lib) return@withContext null
         libs = HashMap(libs).apply { put(kind, fresh) }
         warm(kind, fresh)
@@ -786,8 +804,8 @@ object Vod {
             o.writeInt(5); o.writeLong(lib.loadedAt)
             o.writeInt(lib.categories.size)
             for (c in lib.categories) { o.writeUTF(c.id); o.writeUTF(c.name) }
-            o.writeInt(lib.items.size)
-            for (m in lib.items) {
+            o.writeInt(lib.all.size)
+            for (m in lib.all) {
                 o.writeUTF(m.id); o.writeUTF(m.name.take(300)); o.writeUTF(m.poster ?: ""); o.writeUTF(m.categoryId)
                 o.writeFloat(m.rating); o.writeShort(m.year); o.writeUTF(m.ext); o.writeLong(m.added); o.writeUTF(m.tmdb)
                 o.writeUTF(if (m.categories.size > 1) m.categories.joinToString(",") else "")
@@ -816,7 +834,7 @@ object Vod {
                 val country = if (v >= 5) i.readUTF() else ""
                 VodItem(id, name, poster, cat, rating, year, ext, added, tmdb, inCats, country)
             }
-            return Library(cats, items, at)
+            return Library(cats, items, at, kind)
         }
     }
 }

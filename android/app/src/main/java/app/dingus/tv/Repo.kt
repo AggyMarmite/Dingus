@@ -75,11 +75,34 @@ object Repo {
         return out
     }
 
+    /** Every channel you haven't hidden (nor its category). */
+    fun shownChannels(): List<Channel> {
+        val h = hiddenCategoryIds(rawCategories)
+        val off = hiddenIds
+        val list = channels
+        return if (h.isEmpty() && off.isEmpty()) list else list.filter { it.id !in off && it.categoryId !in h }
+    }
+
+    /** With duplicates merged: the ids of every version of a channel (this one's included), hidden or not. */
+    @Volatile private var idsByKey: Map<String, List<String>> = emptyMap()
+    fun versionIds(c: Channel): List<String> = if (!Store.mergeChannels) emptyList() else idsByKey[Merge.key(c)] ?: emptyList()
+
+    /** The name the playlist gives a channel you've renamed. */
+    @Volatile private var playlistNames: Map<String, String> = emptyMap()
+    fun playlistName(c: Channel): String = playlistNames[c.id] ?: c.name
+
+    /** Your change to a channel as the guide shows it: with duplicates merged, to every version of it – hiding just the
+     *  best one only brought up the next. */
+    fun edit(c: Channel, change: (ChannelEdits.Edit?) -> ChannelEdits.Edit?) {
+        for (id in (versionIds(c) + c.id).distinct()) ChannelEdits.set(id, change(ChannelEdits.all()[id]))
+    }
+
     /** A category's channels as the guide shows them: hidden ones left out, your numbers, duplicates merged (if on). */
     fun channelsIn(categoryId: String): List<Channel> {
         if (categoryId == FAV || categoryId == RECENT) {
             val ids = if (categoryId == FAV) Store.favourites else Store.recent
             return ids.mapNotNull { byId[it] }.filter { it.id !in hiddenIds }
+                .let { l -> if (Store.mergeChannels) l.distinctBy { c -> Merge.key(c).ifEmpty { c.id } } else l }
         }
         synchronized(listCache) { listCache[categoryId]?.let { return it } }
         // (All channels leaves out the categories you've hidden.)
@@ -306,6 +329,7 @@ object Repo {
         raw = chans
         rawCategories = cats
         channels = edited
+        playlistNames = if (edits.values.any { it.name != null }) chans.filter { edits[it.id]?.name != null }.associate { it.id to it.name } else emptyMap()
         hiddenIds = edits.filterValues { it.hidden }.keys
         renumbered = edits.values.any { it.number != null }
         byId = edited.associateBy { it.id }
@@ -317,7 +341,8 @@ object Repo {
         guideUrl = url
         synchronized(listCache) { listCache.clear() }
         Merge.clear()
-        if (Store.mergeChannels) edited.forEach { Merge.key(it) } // worked out now (in the background when loading)
+        // (worked out now, in the background when loading)
+        idsByKey = if (!Store.mergeChannels) emptyMap() else edited.groupBy({ Merge.key(it) }, { it.id }).filter { it.key.isNotEmpty() && it.value.size > 1 }
     }
 
     // ------------------------------------------------------------------ dividers and matching categories
@@ -641,9 +666,12 @@ object Repo {
         commit("channels.bin")
     }
 
+    private val oldM3uId = Regex("""m\d+""")
+
     private fun readChannels(): Boolean {
         val f = File(dir, "channels.bin")
         if (!f.exists()) return false
+        var oldIds: Map<String, String>? = null
         DataInputStream(BufferedInputStream(FileInputStream(f), 1 shl 16)).use { i ->
             val version = i.readInt()
             if (version != 2 && version != 3) return false
@@ -656,8 +684,18 @@ object Repo {
                     (if (days > 0) Channel(c.id, c.name, c.number, c.categoryId, c.playlistLogo, c.epgId, c.url, days) else c).also { it.guideKey = key }
                 }
             }
-            set(cats, chans, url)
+            // An M3U link's channels were known by their place in it ("m12"), so a channel added or taken away moved your
+            // favourites and reminders onto others. Now by their address: what you'd set moves across once.
+            if (Store.playlist?.type == "m3u" && chans.any { oldM3uId.matches(it.id) }) {
+                val seen = HashMap<String, Int>()
+                val new = chans.associate { it.id to Sources.m3uId(it.url, it.name, seen) }
+                oldIds = new
+                Store.renameChannelIds(new)
+                Reminders.renameChannelIds(new)
+                set(cats, chans.map { c -> Channel(new[c.id]!!, c.name, c.number, c.categoryId, c.playlistLogo, c.epgId, c.url, c.archiveDays).also { it.guideKey = c.guideKey } }, url)
+            } else set(cats, chans, url)
         }
+        if (oldIds != null) { Ui.test("m3u-ids-moved ${oldIds!!.size}"); try { writeChannels() } catch (e: Exception) { Log.w("Dingus", "save channels", e) } }
         return channels.isNotEmpty()
     }
 

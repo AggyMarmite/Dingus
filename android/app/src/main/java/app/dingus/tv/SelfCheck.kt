@@ -1,0 +1,53 @@
+package app.dingus.tv
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+/** (Self-test only: quick checks of things that only go wrong with particular names, lists or releases.) */
+internal object SelfCheck {
+    fun run(server: String) { Background.scope.launch(Dispatchers.IO) {
+        fun check(what: String, wrong: () -> String?) {
+            val w = try { wrong() } catch (e: Throwable) { e.toString() }
+            Ui.test(if (w == null) "selfcheck ok $what" else "selfcheck WRONG $what: $w")
+        }
+        check("titles") {
+            listOf("EN - The Long Journey (2021) 4K" to "The Long Journey", "NCIS: Los Angeles" to "NCIS: Los Angeles", "CSI: Miami" to "CSI: Miami", "SAS: Rogue Heroes" to "SAS: Rogue Heroes",
+                "UK| Luther" to "Luther", "UK: Luther" to "Luther", "|EN| Heat" to "Heat", "[EN] Heat (1995)" to "Heat", "Dune: Part Two (2024)" to "Dune: Part Two", "Ant-Man" to "Ant-Man",
+                "IT: Chapter Two" to "IT: Chapter Two", "NCIS - Los Angeles" to "NCIS - Los Angeles", "[REC] 2" to "[REC] 2", "4K | Heat" to "Heat", "EN: Dune: Part Two" to "Dune: Part Two")
+                .firstOrNull { (a, b) -> Vod.clean(a) != b }?.let { (a, b) -> "“$a” became “${Vod.clean(a)}”, not “$b”" }
+        }
+        check("specials last") {
+            fun e(s: Int, n: Int) = Episode("$s-$n", "", s, n, "mp4", null, null, null)
+            val l = arrayListOf(e(0, 1), e(2, 1), e(1, 2), e(1, 1)); Vod.inOrder(l)
+            l.joinToString(" ") { it.id }.takeIf { it != "1-1 1-2 2-1 0-1" }
+        }
+        check("moving a category") {
+            val all = listOf("a", "h1", "b", "h2", "c")
+            val down = Store.moved(all, listOf("a", "b", "c"), "a", 1); val up = Store.moved(all, listOf("a", "b", "c"), "c", -1)
+            if (down != listOf("h1", "b", "a", "h2", "c")) "down: $down" else if (up != listOf("a", "h1", "c", "b", "h2")) "up: $up"
+            else if (Store.moved(all, listOf("a", "b", "c"), "c", 1) != null) "past the end" else null
+        }
+        check("channel ids in an M3U link") {
+            fun ids(vararg c: Pair<String, String>): List<String> { val seen = HashMap<String, Int>(); return c.map { Sources.m3uId(it.first, it.second, seen) } }
+            val a = ids("http://h/live/u/p/1.ts" to "One", "http://h/live/u/p/2.ts" to "Two", "http://x/tv.m3u8?t=1" to "Three")
+            val b = ids("http://h/live/u/p/9.ts" to "New", "http://h2:80/u2/p2/1" to "One", "http://h/live/u/p/2.ts" to "Two HD", "http://x/tv.m3u8?t=2" to "Three", "http://h/live/u/p/2.ts" to "Two")
+            if (b.toSet().size != 5) "two the same: $b" else if (a != listOf(b[1], b[2], b[3])) "they changed: $a $b" else null
+        }
+        check("+1 channels") {
+            val n = listOf("UK: ITV2+1", "ITV2 +1 HD", "ITV2 + 1").map { Guide.norm(it) }
+            if (n.toSet().size != 1 || n[0] == Guide.norm("ITV2")) return@check "names: $n"
+            if (Guide.norm("Sky Sports+") != Guide.norm("Sky Sports +")) return@check "a plain + was touched"
+            val t = java.text.SimpleDateFormat("yyyyMMddHHmmss Z", java.util.Locale.US)
+            val s = System.currentTimeMillis() / 1000 * 1000
+            val xml = "<tv><channel id=\"i\"><display-name>ITV2</display-name></channel><programme channel=\"i\" start=\"${t.format(java.util.Date(s))}\" stop=\"${t.format(java.util.Date(s + 3_600_000))}\"><title>Show</title></programme></tv>"
+            val p = Guide.parse(xml.byteInputStream(), listOf(Channel("1", "ITV2 HD", 1, "", null, null, ""), Channel("2", "ITV2+1", 2, "", null, null, "")))
+            val main = p.programmes[p.keysByChannelId["1"]]?.firstOrNull(); val later = p.programmes[p.keysByChannelId["2"]]?.firstOrNull()
+            if (main?.start != s || later?.start != s + 3_600_000) "listings: ${main?.start} ${later?.start} from $s" else null
+        }
+        check("an update in an earlier release") {
+            val r = Updater.latest("$server/releases/latest")
+            if (r?.version != "98.0.0" || !r.apk.endsWith(".apk")) "found ${r?.version} ${r?.apk}" else null
+        }
+        Ui.test("selfcheck done")
+    } }
+}

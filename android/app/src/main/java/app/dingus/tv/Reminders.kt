@@ -37,34 +37,68 @@ object Reminders {
     private fun leadWords(): String = Store.reminderLead.let { if (it < 60) "$it SECS" else "${it / 60} MIN" + if (it >= 120) "S" else "" }
 
     /** The reminder setting changed: set every reminder's alarm again for the new time. */
-    fun rescheduleAll() { Thread { all().forEach { cancel(it); schedule(it) } }.start() }
+    fun rescheduleAll() { Thread { stored().forEach { cancel(it); schedule(it) } }.start() }
 
     fun init(ctx: Context) {
         app = ctx.applicationContext
-        Thread { all().forEach { schedule(it) } }.start()
+        Thread {
+            // (Ones from before they belonged to a playlist: they're this one's, noted now so switching doesn't move them.)
+            synchronized(this) {
+                if (Store.remindersJson.let { it.length > 2 && "\"p\":" !in it }) write(stored())
+                if (Store.seriesJson.let { it.length > 2 && "\"p\":" !in it }) writeSeries(storedSeries())
+            }
+            stored().forEach { schedule(it) }
+        }.start()
         // Series reminders: each time the guide updates, its new showings get reminders too.
         Repo.onChanged { Thread { applySeries() }.start() }
     }
-    class Reminder(val channelId: String, val start: Long, val title: String, val channelName: String)
+    /** [playlist]: the one it was set in – the same channel number is a different channel in another. */
+    class Reminder(val channelId: String, val start: Long, val title: String, val channelName: String, val playlist: String = Store.activeId)
 
     private val handler = Handler(Looper.getMainLooper())
     private var current: Activity? = null
     @Volatile private var cache: List<Reminder>? = null
 
-    fun all(): List<Reminder> = cache ?: load().also { cache = it }
+    private fun stored(): List<Reminder> = cache ?: load().also { cache = it }
+    /** The reminders of the playlist in use. */
+    fun all(): List<Reminder> = Store.activeId.let { id -> stored().filter { it.playlist == id } }
 
     private fun load(): List<Reminder> = try {
         val a = JSONArray(Store.remindersJson)
         (0 until a.length()).map { a.getJSONObject(it) }.map {
-            Reminder(it.getString("c"), it.getLong("s"), it.optString("t"), it.optString("n"))
+            Reminder(it.getString("c"), it.getLong("s"), it.optString("t"), it.optString("n"), it.optString("p").ifEmpty { Store.activeId })
         }
     } catch (e: Exception) { emptyList() }
 
+    /** Saves this playlist's reminders; the others' stay as they are (until they've passed). */
     private fun save(list: List<Reminder>) {
+        val id = Store.activeId
+        val old = System.currentTimeMillis() - 30 * 60_000L
+        write(stored().filter { it.playlist != id && it.start > old } + list)
+    }
+
+    private fun write(list: List<Reminder>) {
         val a = JSONArray()
-        list.forEach { a.put(JSONObject().put("c", it.channelId).put("s", it.start).put("t", it.title).put("n", it.channelName)) }
+        list.forEach { a.put(JSONObject().put("c", it.channelId).put("s", it.start).put("t", it.title).put("n", it.channelName).put("p", it.playlist)) }
         Store.remindersJson = a.toString()
         cache = list
+    }
+
+    /** Channel ids that have changed (see [Store.renameChannelIds]). */
+    @Synchronized fun renameChannelIds(new: Map<String, String>) {
+        val mine = all()
+        mine.forEach { cancel(it) }
+        save(mine.map { Reminder(new[it.channelId] ?: it.channelId, it.start, it.title, it.channelName, it.playlist) })
+        all().forEach { schedule(it) }
+        saveSeries(series().map { Series(new[it.channelId] ?: it.channelId, it.title, it.channelName, it.playlist) })
+    }
+
+    /** A playlist was removed: its reminders go with it. */
+    @Synchronized fun forgetPlaylist(id: String) {
+        val (gone, keep) = stored().partition { it.playlist == id }
+        gone.forEach { cancel(it) }
+        if (gone.isNotEmpty()) write(keep)
+        writeSeries(storedSeries().filter { it.playlist != id })
     }
 
     fun has(c: Channel, p: Programme) = all().any { it.channelId == c.id && it.start == p.start }
@@ -84,18 +118,22 @@ object Reminders {
     // ------------------------------------------------------------------ series reminders
 
     /** "Every episode": a programme (by its title) on a channel. */
-    class Series(val channelId: String, val title: String, val channelName: String)
+    class Series(val channelId: String, val title: String, val channelName: String, val playlist: String = Store.activeId)
 
     @Volatile private var seriesCache: List<Series>? = null
 
-    fun series(): List<Series> = seriesCache ?: try {
+    fun series(): List<Series> = Store.activeId.let { id -> storedSeries().filter { it.playlist == id } }
+
+    private fun storedSeries(): List<Series> = seriesCache ?: try {
         val a = JSONArray(Store.seriesJson)
-        (0 until a.length()).map { a.getJSONObject(it) }.map { Series(it.getString("c"), it.getString("t"), it.optString("n")) }
+        (0 until a.length()).map { a.getJSONObject(it) }.map { Series(it.getString("c"), it.getString("t"), it.optString("n"), it.optString("p").ifEmpty { Store.activeId }) }
     } catch (e: Exception) { emptyList() }.also { seriesCache = it }
 
-    private fun saveSeries(list: List<Series>) {
+    private fun saveSeries(list: List<Series>) { val id = Store.activeId; writeSeries(storedSeries().filter { it.playlist != id } + list) }
+
+    private fun writeSeries(list: List<Series>) {
         val a = JSONArray()
-        list.forEach { a.put(JSONObject().put("c", it.channelId).put("t", it.title).put("n", it.channelName)) }
+        list.forEach { a.put(JSONObject().put("c", it.channelId).put("t", it.title).put("n", it.channelName).put("p", it.playlist)) }
         Store.seriesJson = a.toString()
         seriesCache = list
     }

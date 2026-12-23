@@ -39,7 +39,8 @@ object SlowVpn {
                 // If it doesn't answer: the next quickest nearby, and failing that back where it was – never left
                 // with the VPN down (with the kill switch on, nothing would play).
                 // (If neither it nor the next nearby answers, the VPN puts itself back by itself – where it was first.)
-                if (Vpn.connectOrNearby(best) == null) Vpn.locationId = best.id
+                // (Where it ended up is remembered by connecting there: it may not be [best].)
+                Vpn.connectOrNearby(best)
             } finally { busy = false }
         }
     }

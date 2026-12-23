@@ -66,6 +66,11 @@ object Vpn {
     /** Set while [keepSearching] runs. */
     @Volatile var searchHold = false
         private set
+    /** Not connected, but meant to be, and trying again by itself. */
+    val tryingAgain: Boolean get() = wanted && Store.vpnReconnect && status == Status.ERROR
+    /** Counts each time you turn it off: a connection asked for before that isn't wanted any more. */
+    @Volatile private var offs = 0
+    const val TURNED_OFF = "VPN off"
     private val listeners = ArrayList<() -> Unit>()
     private val main = Handler(Looper.getMainLooper())
     private val lock = Mutex()
@@ -502,15 +507,20 @@ object Vpn {
      * (the usual), a location your playlist can't be reached through doesn't count as connected: it's let go and the
      * error ends with [NO_PLAYLIST], so another is tried.
      */
-    suspend fun connect(loc: Location? = null, auto: Boolean = false, needPlaylist: Boolean = true, reopen: Boolean = true): String? = lock.withLock {
+    suspend fun connect(loc: Location? = null, auto: Boolean = false, needPlaylist: Boolean = true, reopen: Boolean = true): String? {
+        val asked = offs
+        return lock.withLock { connectNow(loc, auto, needPlaylist, reopen, asked) }
+    }
+
+    private suspend fun connectNow(loc: Location?, auto: Boolean, needPlaylist: Boolean, reopen: Boolean, asked: Int): String? {
         if (BuildConfig.DEBUG) Ui.test("vpn connect-call ${loc?.label} auto=$auto need=$needPlaylist wanted=$wanted fixing=$fixing quiet=$quiet fb=${VpnFallback.running} search=${searcher?.isActive} keep=${keeper?.isActive} from=" +
             Throwable().stackTrace.drop(1).filter { it.className.startsWith("app.dingus") }.take(4).joinToString(">") { it.className.substringAfterLast('.') + "." + it.methodName + ":" + it.lineNumber })
         // (Carries on to the end even if the screen that asked closes: cut off half way, it left the tunnel up but
         // the VPN saying it couldn't connect.)
-        withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
+        return withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
             try {
-                // (A try of its own that waited its turn while you turned the VPN off: not wanted any more.)
-                if (auto && !wanted) return@withContext "VPN off"
+                // (One that waited its turn while you turned the VPN off: not wanted any more.)
+                if (auto && !wanted || asked != offs) return@withContext TURNED_OFF
                 if (!ready) return@withContext "Set up your VPN first".also { set(Status.ERROR, it) }
                 if (permissionIntent(app) != null) return@withContext "Dingus needs permission to use a VPN – open Settings → VPN".also { set(Status.ERROR, it) }
                 val target = loc ?: current(locations()) ?: return@withContext "No VPN locations".also { set(Status.ERROR, it) }
@@ -546,7 +556,7 @@ object Vpn {
                 }
                 // …and only if your playlist can actually be reached through it: a VPN server that's fine but that
                 // your provider won't answer through is no use – it looked like the servers were offline.
-                if (needPlaylist && (!playlistAnswers() || !channelsPlay())) {
+                if (needPlaylist && (!playlistAnswers() || !channelsWork())) {
                     try { backend.setState(tunnel, Tunnel.State.DOWN, null) } catch (_: Throwable) {}
                     Ui.test("vpn-no-playlist ${target.label}")
                     return@withContext "${target.label} $NO_PLAYLIST".also { set(Status.ERROR, it); afterFailure() }
@@ -554,7 +564,7 @@ object Vpn {
                 if (needPlaylist) Store.playlist?.let { VpnFallback.remember(it, target) } // (tried first next time)
                 locationId = target.id
                 connectedTo = target
-                wanted = true
+                if (asked == offs) wanted = true // (else: turned off meanwhile – that's next in line)
                 set(Status.ON, target.label)
                 // What was playing starts again – also a channel or film that had given up (refused, or couldn't reach
                 // the server, with nothing playing since): before, after a switch it stayed on its error until you
@@ -747,12 +757,14 @@ object Vpn {
     }
 
     private suspend fun nearbyTries(loc: Location?): String? {
+        val asked = offs
         val err = connect(loc) ?: return null
         if (!err.endsWith("didn't answer") && !err.endsWith(NO_PLAYLIST)) return err
         val from = loc ?: try { current(locations()) } catch (_: Exception) { null } ?: return err
         val others = try { locations() } catch (_: Exception) { emptyList() }
             .filter { it.countryCode == from.countryCode && it.id != from.id }.sortedBy { if (it.load < 0) 100 else it.load }.take(2)
         for (next in others) {
+            if (asked != offs) return TURNED_OFF // (it turned itself back on at the next place)
             val why = if (err.endsWith(NO_PLAYLIST)) "your playlist doesn't answer through ${from.label}" else "${from.label} didn't answer"
             Notice.working("⛨  $why  ·  trying ${next.label}…")
             if (connect(next) == null) { Notice.endWorking("⛨"); Notice.done("⛨  Now through ${next.label}  ·  $why", 6_000); return null }
@@ -761,7 +773,9 @@ object Vpn {
         return err
     }
 
-    suspend fun disconnect() = lock.withLock {
+    suspend fun disconnect() { offs++; wanted = false; disconnectNow() }
+
+    private suspend fun disconnectNow() = lock.withLock {
         Ui.test("vpn disconnect-call")
         withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
             // Turned off on purpose: not "wanted" before the tunnel goes down, so that isn't taken for a drop.
@@ -801,7 +815,7 @@ object Vpn {
                 // Every five minutes with nothing open to play: does a channel still play through here? Refused (the
                 // provider's started blocking this location): it looks for one that works now, before anyone picks a
                 // channel and finds it won't play.
-                if (ticks % 30 == 0 && !Streams.any && !searching && VpnFallback.enabled && !channelsPlay()) {
+                if (ticks % 30 == 0 && !Streams.any && !searching && VpnFallback.enabled && !planFull() && !channelsWork()) {
                     Ui.test("vpn-idle-check channels refused")
                     connectedTo?.let { here -> keepSearching(here, setOf(here.id), firstNow = true) }
                 }
@@ -939,6 +953,12 @@ object Vpn {
     }
 
     /**
+     * [channelsPlay] – or none could, because the plan's connections are all in use (another device watching): that says
+     * nothing about this location, so it isn't taken as blocked (it went from place to place looking for one that worked).
+     */
+    private fun channelsWork(except: String? = null): Boolean = channelsPlay(except) || planFull().also { if (it) Ui.test("vpn-plan-full") }
+
+    /**
      * A channel or film was refused (or couldn't reach the server) through this VPN location: looks for one it plays
      * through, straight away and then without end like [keepSearching], and starts it again once found.
      */
@@ -1003,7 +1023,7 @@ object Vpn {
         if (park == null || !wanted || searcher?.isActive == true || !VpnFallback.enabled) return // (Settings → VPN → Find a location that works)
         // (With a [stream]: the playlist and channels working is what counts – not that one stream, which might be dead
         // everywhere and kept it searching without end. Reopened, it shows whether it was just that channel.)
-        val works: () -> Boolean = { playlistAnswers() && channelsPlay(except = stream) }
+        val works: () -> Boolean = { playlistAnswers() && channelsWork(except = stream) }
         searchHold = true
         searcher = scope.launch {
           try {
@@ -1065,7 +1085,7 @@ object Vpn {
                         Ui.test("vpn-search-try ${loc.label}")
                         // (For a refused stream: other channels have to start there too – the playlist answering isn't
                         // enough where a location lets the sign-in through but refuses every channel.)
-                        if (connect(loc, auto = true, reopen = stream == null) == null && (stream == null || channelsPlay(except = stream))) { found = loc; break }
+                        if (connect(loc, auto = true, reopen = stream == null) == null && (stream == null || channelsWork(except = stream))) { found = loc; break }
                     }
                     if (found == null) searchNote("Still looking  ·  ${tried.size} tried so far")
                     // (Parked back where it was. Looking for a place a refused channel plays through: it isn't

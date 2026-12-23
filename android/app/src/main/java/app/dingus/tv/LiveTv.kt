@@ -641,7 +641,7 @@ class LiveTv(private val a: Activity, private val video: PlayerView, private val
         infoFull = full
         overlay.findViewById<TextView>(R.id.name).text = c.name
         overlay.findViewById<TextView>(R.id.number).text = if (Store.showNumbers && c.number > 0) c.number.toString() else ""
-        overlay.findViewById<View>(R.id.fav).visibility = if (Store.isFavourite(c.id)) View.VISIBLE else View.GONE
+        overlay.findViewById<View>(R.id.fav).visibility = if (Store.isFavourite(c)) View.VISIBLE else View.GONE
         overlay.findViewById<TextView>(R.id.initials).text = Ui.initials(c.name)
         Logos.load(overlay.findViewById<ImageView>(R.id.logo), c.logo, Ui.dp(a, 56), overlay.findViewById(R.id.initials))
         val (now, next) = Repo.nowNext(c).let { if (it.first == null && c !== orig) Repo.nowNext(orig) else it }
@@ -766,7 +766,7 @@ class LiveTv(private val a: Activity, private val video: PlayerView, private val
         val items = ArrayList<Pair<String, () -> Unit>>()
         val on = Repo.nowNext(c).first
         if (on != null && Repo.canStartOver(c, on)) items.add("↺  Start over  ·  from ${Ui.time(on.start)}" to { startOver(a, c, on) })
-        items.add((if (Store.isFavourite(c.id)) "Remove from Favourites" else "Add to Favourites") to { Store.toggleFavourite(c.id); showInfo(infoFull) })
+        items.add((if (Store.isFavourite(c)) "Remove from Favourites" else "Add to Favourites") to { Store.toggleFavourite(c); showInfo(infoFull) })
         items.add("Audio & subtitles" to { app.dingus.tv.Tracks.choose(a, p) })
         items.add("Picture size  ·  ${PictureSize.label(PictureSize.get(c.id))}" to { PictureSize.choose(a, c.id, c.name) { applyPicture() } })
         if (currentBehind() >= 3_000) items.add("Back to live" to { seekBehind(0) })

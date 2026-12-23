@@ -42,11 +42,14 @@ object PlaylistUpdate {
         Ui.test("switch-update asked")
     }
 
-    fun start() {
-        val p = Store.playlist ?: return
-        if (running) return
+    private var job: kotlinx.coroutines.Job? = null
+
+    /** (The job it's done in, for a screen that wants to wait for it. Leaving that screen doesn't stop it.) */
+    fun start(): kotlinx.coroutines.Job? {
+        val p = Store.playlist ?: return null
+        if (running) return job
         running = true
-        Background.scope.launch {
+        return Background.scope.launch {
             try {
                 Notice.working("Updating playlist & TV guide…")
                 Vod.refreshInBackground() // films and shows download alongside, not afterwards
@@ -56,7 +59,7 @@ object PlaylistUpdate {
             } catch (e: Exception) {
                 Notice.updateDone(Failover.updateFailed(e, "update the playlist"), 8_000)
             } finally { running = false }
-        }
+        }.also { job = it }
     }
 }
 

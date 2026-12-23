@@ -138,6 +138,7 @@ class HomeActivity : BaseActivity(), SideMenu.ToTop {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        lastKey = System.currentTimeMillis()
         if (backHold(event)) return true
         if (event.action == KeyEvent.ACTION_DOWN) feature?.noteKey()
         if (side.onKey(event)) return true
@@ -233,8 +234,23 @@ class HomeActivity : BaseActivity(), SideMenu.ToTop {
     private val tick = object : Runnable {
         override fun run() {
             findViewById<TextView?>(R.id.clock)?.text = Ui.time(System.currentTimeMillis())
+            keepCurrent()
             handler.postDelayed(this, 60_000L - System.currentTimeMillis() % 60_000L)
         }
+    }
+
+    private var minutes = 0
+    private var lastKey = 0L
+
+    /**
+     * Home left open: what's on now moves along on the channel cards each minute (where they are: nothing's redrawn), and
+     * every five minutes, once nobody's pressed anything for two, the rows themselves are worked out again.
+     */
+    private fun keepCurrent() {
+        if (loading || Store.playlist == null) return
+        Repo.keepGuideFresh()
+        adapter.refreshNow(rows)
+        if (++minutes % 5 == 0 && System.currentTimeMillis() - lastKey > 120_000L) { Ui.test("home-kept-current"); build() }
     }
 
     private val newEps: Map<String, String> get() = Vod.newEpisodes()
@@ -358,7 +374,7 @@ class HomeActivity : BaseActivity(), SideMenu.ToTop {
                     Notice.working("Updating playlist & TV guide…")
                     var tries = 0
                     while (true) {
-                        try { Repo.refreshChannels(p); break } catch (e: Exception) {
+                        try { Repo.refreshChannels(p); break } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
                             // The network may not be up yet (just after waking): try again a few times by itself.
                             if (++tries > 4) {
                                 // Given up: never left behind the logo – the message, and the menu and Settings to hand.
@@ -371,14 +387,13 @@ class HomeActivity : BaseActivity(), SideMenu.ToTop {
                         }
                     }
                     build()
-                    try { Repo.refreshGuide(); Notice.updateDone("Playlist & TV guide updated") }
-                    catch (e: Exception) { Notice.updateDone("Playlist updated  ·  TV guide: ${Net.friendly(e)}", 6_000) }
+                    Background.scope.launch {
+                        try { Repo.refreshGuide(); Notice.updateDone("Playlist & TV guide updated") }
+                        catch (e: Exception) { Notice.updateDone("Playlist updated  ·  TV guide: ${Net.friendly(e)}", 6_000) }
+                    }.join()
                     build()
                 } else if (Store.takeOpenRefresh() || Store.refreshDue) {
-                    Notice.working("Updating playlist & TV guide…")
-                    Vod.refreshInBackground() // films and shows download alongside, not afterwards
-                    try { Repo.refreshChannels(p); Repo.refreshGuide(); Notice.updateDone("Playlist & TV guide updated") }
-                    catch (e: Exception) { Notice.updateDone(Failover.updateFailed(e), 8_000) }
+                    PlaylistUpdate.start()?.join() // (carries on if you leave Home meanwhile)
                     build()
                 }
                 if (Vod.available) {
@@ -555,7 +570,7 @@ class HomeActivity : BaseActivity(), SideMenu.ToTop {
         when (card) {
             is Card.Title -> startActivity(Intent(this, DetailActivity::class.java).putExtra(DetailActivity.KIND, card.kind).putExtra(DetailActivity.ID, card.item.id), Motion.from(currentFocus))
             is Card.Live -> {
-                val cat = if (Store.isFavourite(card.channel.id)) Repo.FAV else Repo.ALL
+                val cat = if (Store.isFavourite(card.channel)) Repo.FAV else Repo.ALL
                 startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.PLAY, card.channel.id).putExtra(MainActivity.PLAY_CATEGORY, cat))
             }
             is Card.Show -> {
@@ -570,7 +585,7 @@ class HomeActivity : BaseActivity(), SideMenu.ToTop {
     }
 
     private fun watch(c: Channel) {
-        val cat = if (Store.isFavourite(c.id)) Repo.FAV else Repo.ALL
+        val cat = if (Store.isFavourite(c)) Repo.FAV else Repo.ALL
         startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.PLAY, c.id).putExtra(MainActivity.PLAY_CATEGORY, cat))
     }
 

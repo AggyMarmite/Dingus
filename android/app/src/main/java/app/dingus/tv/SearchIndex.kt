@@ -26,9 +26,10 @@ object SearchIndex {
     private val vod = HashMap<String, Names<VodItem>>()
 
     fun channels(): Names<Channel> {
-        val list = Repo.channels
-        chans?.let { if (it.key === list) return it }
-        return Names(list, list, Array(list.size) { norm(list[it].name) }).also { chans = it }
+        val key = Repo.version
+        chans?.let { if (it.key == key) return it }
+        val list = Repo.shownChannels() // (not ones you've hidden, by themselves or with their category)
+        return Names(key, list, Array(list.size) { norm(list[it].name) }).also { chans = it }
     }
 
     /** Programmes on now or in the next 12 hours (redone when the guide changes, and every 15 minutes). */
@@ -38,7 +39,7 @@ object SearchIndex {
         onTv?.let { if (it.key == key) return it }
         val cs = ArrayList<Channel>(); val ps = ArrayList<Programme>(); val ts = ArrayList<String>()
         val until = now + 12 * 3600_000L
-        for (c in Repo.channels) for (p in Repo.programmes(c)) {
+        for (c in Repo.shownChannels()) for (p in Repo.programmes(c)) {
             if (p.start >= until) break
             if (p.stop > now) { cs.add(c); ps.add(p); ts.add(norm(p.title)) }
         }

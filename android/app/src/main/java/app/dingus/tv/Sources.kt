@@ -156,9 +156,26 @@ object Sources {
 
     private val attr = Regex("""([a-zA-Z0-9_-]+)="([^"]*)"""")
 
+    private val streamNumber = Regex("""^/(?:live/)?[^/]+/[^/]+/(\d+)(?:\.\w+)?$""")
+
+    /**
+     * A channel's own id in an M3U link: from its address, so it stays the same when the list around it changes. The
+     * stream's number when the address has one (the login and server in it can change), otherwise the whole path – with
+     * the name when there's a "?" part, which can be different each time. The same address twice counts 2, 3…
+     */
+    internal fun m3uId(url: String, name: String, seen: MutableMap<String, Int>): String {
+        val path = url.substringAfter("://").let { if ('/' in it) "/" + it.substringAfter('/') else it }
+        val plain = path.substringBefore('?').substringBefore('|')
+        val key = streamNumber.find(plain)?.groupValues?.get(1)?.let { "n$it" } ?: if ('?' in path) "$plain\n$name" else plain
+        val n = (seen[key] ?: 0) + 1; seen[key] = n
+        val h = java.security.MessageDigest.getInstance("SHA-1").digest((if (n > 1) "$key\n$n" else key).toByteArray())
+        return "u" + h.take(8).joinToString("") { "%02x".format(it) }
+    }
+
     private fun m3u(p: Playlist): Result {
         val cats = LinkedHashMap<String, Category>()
         val chans = ArrayList<Channel>()
+        val seen = HashMap<String, Int>()
         var guide: String? = null
         Net.open(p.m3uUrl.trim(), 30_000).bufferedReader(Charsets.UTF_8).use { rd ->
             var info: String? = null
@@ -184,7 +201,7 @@ object Sources {
                         cats.getOrPut(g) { Category(g, g) }
                         n++
                         val num = a["tvg-chno"]?.toIntOrNull() ?: n
-                        chans.add(Channel("m$n", name, num, g, a["tvg-logo"]?.ifBlank { null }, a["tvg-id"]?.ifBlank { null }, line))
+                        chans.add(Channel(m3uId(line, name, seen), name, num, g, a["tvg-logo"]?.ifBlank { null }, a["tvg-id"]?.ifBlank { null }, line))
                         info = null; group = null
                     }
                 }
