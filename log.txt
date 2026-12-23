@@ -1,0 +1,174 @@
+[2026-12-23 14:08:32] System.Text.Json.JsonException: '0x00' is an invalid start of a value. Path: $ | LineNumber: 0 | BytePositionInLine: 0.
+ ---> System.Text.Json.JsonReaderException: '0x00' is an invalid start of a value. LineNumber: 0 | BytePositionInLine: 0.
+   at System.Text.Json.ThrowHelper.ThrowJsonReaderException(Utf8JsonReader& json, ExceptionResource resource, Byte nextByte, ReadOnlySpan`1 bytes)
+   at System.Text.Json.Utf8JsonReader.ConsumeValue(Byte marker)
+   at System.Text.Json.Utf8JsonReader.ReadFirstToken(Byte first)
+   at System.Text.Json.Utf8JsonReader.ReadSingleSegment()
+   at System.Text.Json.Utf8JsonReader.Read()
+   at System.Text.Json.Serialization.JsonConverter`1.ReadCore(Utf8JsonReader& reader, JsonSerializerOptions options, ReadStack& state)
+   --- End of inner exception stack trace ---
+   at System.Text.Json.ThrowHelper.ReThrowWithPath(ReadStack& state, JsonReaderException ex)
+   at System.Text.Json.Serialization.JsonConverter`1.ReadCore(Utf8JsonReader& reader, JsonSerializerOptions options, ReadStack& state)
+   at System.Text.Json.JsonSerializer.ReadFromSpan[TValue](ReadOnlySpan`1 utf8Json, JsonTypeInfo`1 jsonTypeInfo, Nullable`1 actualByteCount)
+   at System.Text.Json.JsonSerializer.ReadFromSpan[TValue](ReadOnlySpan`1 json, JsonTypeInfo`1 jsonTypeInfo)
+   at System.Text.Json.JsonSerializer.Deserialize[TValue](String json, JsonSerializerOptions options)
+   at Dingus.Services.JsonFile.<Read>g__Parse|1_0[T](String f, <>c__DisplayClass1_0`1&) in D:\a\Dingus\Dingus\Services\Core.cs:line 76
+
+[2026-12-23 14:08:32] settings.json couldn't be read: using the copy from the save before.
+
+[2026-12-23 14:08:32] System.Text.Json.JsonException: Expected end of string, but instead reached end of data. Path: $ | LineNumber: 0 | BytePositionInLine: 10.
+ ---> System.Text.Json.JsonReaderException: Expected end of string, but instead reached end of data. LineNumber: 0 | BytePositionInLine: 10.
+   at System.Text.Json.ThrowHelper.ThrowJsonReaderException(Utf8JsonReader& json, ExceptionResource resource, Byte nextByte, ReadOnlySpan`1 bytes)
+   at System.Text.Json.Utf8JsonReader.ConsumeString()
+   at System.Text.Json.Utf8JsonReader.ConsumePropertyName()
+   at System.Text.Json.Utf8JsonReader.ReadSingleSegment()
+   at System.Text.Json.Utf8JsonReader.Read()
+   at System.Text.Json.Serialization.Converters.ObjectDefaultConverter`1.OnTryRead(Utf8JsonReader& reader, Type typeToConvert, JsonSerializerOptions options, ReadStack& state, T& value)
+   at System.Text.Json.Serialization.JsonConverter`1.TryRead(Utf8JsonReader& reader, Type typeToConvert, JsonSerializerOptions options, ReadStack& state, T& value, Boolean& isPopulatedValue)
+   at System.Text.Json.Serialization.JsonConverter`1.ReadCore(Utf8JsonReader& reader, JsonSerializerOptions options, ReadStack& state)
+   --- End of inner exception stack trace ---
+   at System.Text.Json.ThrowHelper.ReThrowWithPath(ReadStack& state, JsonReaderException ex)
+   at System.Text.Json.Serialization.JsonConverter`1.ReadCore(Utf8JsonReader& reader, JsonSerializerOptions options, ReadStack& state)
+   at System.Text.Json.JsonSerializer.ReadFromSpan[TValue](ReadOnlySpan`1 utf8Json, JsonTypeInfo`1 jsonTypeInfo, Nullable`1 actualByteCount)
+   at System.Text.Json.JsonSerializer.ReadFromSpan[TValue](ReadOnlySpan`1 json, JsonTypeInfo`1 jsonTypeInfo)
+   at System.Text.Json.JsonSerializer.Deserialize[TValue](String json, JsonSerializerOptions options)
+   at Dingus.Services.JsonFile.<Read>g__Parse|1_0[T](String f, <>c__DisplayClass1_0`1&) in D:\a\Dingus\Dingus\Services\Core.cs:line 76
+
+[2026-12-23 14:08:32] history.json couldn't be read: using the copy from the save before.
+
+[2026-12-23 14:08:41] System.InvalidOperationException: the guide was empty
+   at Dingus.Services.EpgService.DownloadCoreAsync(String url, String dest, CancellationToken ct, String keep) in D:\a\Dingus\Dingus\Services\EpgService.cs:line 195
+   at Dingus.Services.EpgService.<>c__DisplayClass13_0.<<DownloadAllAsync>b__2>d.MoveNext() in D:\a\Dingus\Dingus\Services\EpgService.cs:line 236
+
+[2026-12-23 14:08:41] System.InvalidOperationException: the guide was empty
+   at Dingus.Services.EpgService.DownloadCoreAsync(String url, String dest, CancellationToken ct, String keep) in D:\a\Dingus\Dingus\Services\EpgService.cs:line 195
+   at Dingus.Services.EpgService.<>c__DisplayClass13_0.<<DownloadAllAsync>b__2>d.MoveNext() in D:\a\Dingus\Dingus\Services\EpgService.cs:line 236
+
+[2026-12-23 14:08:41] System.Text.Json.JsonReaderException: '<' is an invalid start of a value. LineNumber: 0 | BytePositionInLine: 0.
+   at System.Text.Json.ThrowHelper.ThrowJsonReaderException(Utf8JsonReader& json, ExceptionResource resource, Byte nextByte, ReadOnlySpan`1 bytes)
+   at System.Text.Json.Utf8JsonReader.ConsumeValue(Byte marker)
+   at System.Text.Json.Utf8JsonReader.ReadFirstToken(Byte first)
+   at System.Text.Json.Utf8JsonReader.ReadSingleSegment()
+   at System.Text.Json.JsonDocument.Parse(ReadOnlySpan`1 utf8JsonSpan, JsonReaderOptions readerOptions, MetadataDb& database, StackRowStack& stack)
+   at System.Text.Json.JsonDocument.Parse(ReadOnlyMemory`1 utf8Json, JsonReaderOptions readerOptions, Byte[] extraRentedArrayPoolBytes, PooledByteBufferWriter extraPooledByteBufferWriter)
+   at System.Text.Json.JsonDocument.ParseAsyncCore(Stream utf8Json, JsonDocumentOptions options, CancellationToken cancellationToken)
+   at Dingus.Services.XtreamClient.ReadListAsync[T](String action, Func`2 map, CancellationToken ct, String extra) in D:\a\Dingus\Dingus\Services\XtreamClient.cs:line 137
+
+[2026-12-23 14:08:41] System.Text.Json.JsonException: Expected start of a property name or value, but instead reached end of data. Path: $[0] | LineNumber: 0 | BytePositionInLine: 47.
+ ---> System.Text.Json.JsonReaderException: Expected start of a property name or value, but instead reached end of data. LineNumber: 0 | BytePositionInLine: 47.
+   at System.Text.Json.ThrowHelper.ThrowJsonReaderException(Utf8JsonReader& json, ExceptionResource resource, Byte nextByte, ReadOnlySpan`1 bytes)
+   at System.Text.Json.Utf8JsonReader.ConsumeNextToken(Byte marker)
+   at System.Text.Json.Utf8JsonReader.ReadSingleSegment()
+   at System.Text.Json.Utf8JsonReader.Read()
+   at System.Text.Json.Utf8JsonReader.TrySkip()
+   at System.Text.Json.JsonDocument.TryParseValue(Utf8JsonReader& reader, JsonDocument& document, Boolean shouldThrow, Boolean useArrayPools)
+   at System.Text.Json.Serialization.Converters.JsonElementConverter.Read(Utf8JsonReader& reader, Type typeToConvert, JsonSerializerOptions options)
+   at System.Text.Json.Serialization.JsonConverter`1.TryRead(Utf8JsonReader& reader, Type typeToConvert, JsonSerializerOptions options, ReadStack& state, T& value, Boolean& isPopulatedValue)
+   at System.Text.Json.Serialization.JsonCollectionConverter`2.OnTryRead(Utf8JsonReader& reader, Type typeToConvert, JsonSerializerOptions options, ReadStack& state, TCollection& value)
+   at System.Text.Json.Serialization.JsonConverter`1.TryRead(Utf8JsonReader& reader, Type typeToConvert, JsonSerializerOptions options, ReadStack& state, T& value, Boolean& isPopulatedValue)
+   at System.Text.Json.Serialization.JsonConverter`1.ReadCore(Utf8JsonReader& reader, JsonSerializerOptions options, ReadStack& state)
+   --- End of inner exception stack trace ---
+   at System.Text.Json.ThrowHelper.ReThrowWithPath(ReadStack& state, JsonReaderException ex)
+   at System.Text.Json.Serialization.JsonConverter`1.ReadCore(Utf8JsonReader& reader, JsonSerializerOptions options, ReadStack& state)
+   at System.Text.Json.Serialization.Metadata.JsonTypeInfo`1.ContinueDeserialize(ReadBufferState& bufferState, JsonReaderState& jsonReaderState, ReadStack& readStack)
+   at System.Text.Json.JsonSerializer.<DeserializeAsyncEnumerableCore>g__CreateAsyncEnumerable|90_0[T](Stream utf8Json, JsonTypeInfo`1 queueTypeInfo, CancellationToken cancellationToken)+MoveNext()
+   at System.Text.Json.JsonSerializer.<DeserializeAsyncEnumerableCore>g__CreateAsyncEnumerable|90_0[T](Stream utf8Json, JsonTypeInfo`1 queueTypeInfo, CancellationToken cancellationToken)+System.Threading.Tasks.Sources.IValueTaskSource<System.Boolean>.GetResult()
+   at Dingus.Services.XtreamClient.ReadListAsync[T](String action, Func`2 map, CancellationToken ct, String extra) in D:\a\Dingus\Dingus\Services\XtreamClient.cs:line 128
+   at Dingus.Services.XtreamClient.ReadListAsync[T](String action, Func`2 map, CancellationToken ct, String extra) in D:\a\Dingus\Dingus\Services\XtreamClient.cs:line 128
+
+[2026-12-23 14:08:41] System.Text.Json.JsonException: Expected start of a property name or value, but instead reached end of data. Path: $[0] | LineNumber: 0 | BytePositionInLine: 47.
+ ---> System.Text.Json.JsonReaderException: Expected start of a property name or value, but instead reached end of data. LineNumber: 0 | BytePositionInLine: 47.
+   at System.Text.Json.ThrowHelper.ThrowJsonReaderException(Utf8JsonReader& json, ExceptionResource resource, Byte nextByte, ReadOnlySpan`1 bytes)
+   at System.Text.Json.Utf8JsonReader.ConsumeNextToken(Byte marker)
+   at System.Text.Json.Utf8JsonReader.ReadSingleSegment()
+   at System.Text.Json.Utf8JsonReader.Read()
+   at System.Text.Json.Utf8JsonReader.TrySkip()
+   at System.Text.Json.JsonDocument.TryParseValue(Utf8JsonReader& reader, JsonDocument& document, Boolean shouldThrow, Boolean useArrayPools)
+   at System.Text.Json.Serialization.Converters.JsonElementConverter.Read(Utf8JsonReader& reader, Type typeToConvert, JsonSerializerOptions options)
+   at System.Text.Json.Serialization.JsonConverter`1.TryRead(Utf8JsonReader& reader, Type typeToConvert, JsonSerializerOptions options, ReadStack& state, T& value, Boolean& isPopulatedValue)
+   at System.Text.Json.Serialization.JsonCollectionConverter`2.OnTryRead(Utf8JsonReader& reader, Type typeToConvert, JsonSerializerOptions options, ReadStack& state, TCollection& value)
+   at System.Text.Json.Serialization.JsonConverter`1.TryRead(Utf8JsonReader& reader, Type typeToConvert, JsonSerializerOptions options, ReadStack& state, T& value, Boolean& isPopulatedValue)
+   at System.Text.Json.Serialization.JsonConverter`1.ReadCore(Utf8JsonReader& reader, JsonSerializerOptions options, ReadStack& state)
+   --- End of inner exception stack trace ---
+   at System.Text.Json.ThrowHelper.ReThrowWithPath(ReadStack& state, JsonReaderException ex)
+   at System.Text.Json.Serialization.JsonConverter`1.ReadCore(Utf8JsonReader& reader, JsonSerializerOptions options, ReadStack& state)
+   at System.Text.Json.Serialization.Metadata.JsonTypeInfo`1.ContinueDeserialize(ReadBufferState& bufferState, JsonReaderState& jsonReaderState, ReadStack& readStack)
+   at System.Text.Json.JsonSerializer.<DeserializeAsyncEnumerableCore>g__CreateAsyncEnumerable|90_0[T](Stream utf8Json, JsonTypeInfo`1 queueTypeInfo, CancellationToken cancellationToken)+MoveNext()
+   at System.Text.Json.JsonSerializer.<DeserializeAsyncEnumerableCore>g__CreateAsyncEnumerable|90_0[T](Stream utf8Json, JsonTypeInfo`1 queueTypeInfo, CancellationToken cancellationToken)+System.Threading.Tasks.Sources.IValueTaskSource<System.Boolean>.GetResult()
+   at Dingus.Services.XtreamClient.ReadListAsync[T](String action, Func`2 map, CancellationToken ct, String extra) in D:\a\Dingus\Dingus\Services\XtreamClient.cs:line 128
+   at Dingus.Services.XtreamClient.ReadListAsync[T](String action, Func`2 map, CancellationToken ct, String extra) in D:\a\Dingus\Dingus\Services\XtreamClient.cs:line 128
+
+[2026-12-23 14:09:07] System.IO.IOException: the provider refused the connection – your plan's connection limit may be reached
+   at Dingus.Services.RecordingService.RecordAsync(Recording r, String url, CancellationToken stop, Func`1 answering, Action`1 trouble) in D:\a\Dingus\Dingus\Services\RecordingService.cs:line 367
+
+[2026-12-23 14:09:07] System.IO.IOException: the provider refused the connection – your plan's connection limit may be reached
+   at Dingus.Services.RecordingService.RecordAsync(Recording r, String url, CancellationToken stop, Func`1 answering, Action`1 trouble) in D:\a\Dingus\Dingus\Services\RecordingService.cs:line 367
+
+[2026-12-23 14:09:07] System.IO.IOException: the provider refused the connection – your plan's connection limit may be reached
+   at Dingus.Services.RecordingService.RecordAsync(Recording r, String url, CancellationToken stop, Func`1 answering, Action`1 trouble) in D:\a\Dingus\Dingus\Services\RecordingService.cs:line 367
+
+[2026-12-23 14:09:08] System.IO.IOException: the provider refused the connection – your plan's connection limit may be reached
+   at Dingus.Services.RecordingService.RecordAsync(Recording r, String url, CancellationToken stop, Func`1 answering, Action`1 trouble) in D:\a\Dingus\Dingus\Services\RecordingService.cs:line 367
+
+[2026-12-23 14:09:08] System.IO.IOException: the provider refused the connection – your plan's connection limit may be reached
+   at Dingus.Services.RecordingService.RecordAsync(Recording r, String url, CancellationToken stop, Func`1 answering, Action`1 trouble) in D:\a\Dingus\Dingus\Services\RecordingService.cs:line 367
+
+[2026-12-23 14:09:08] System.IO.IOException: the provider refused the connection – your plan's connection limit may be reached
+   at Dingus.Services.RecordingService.RecordAsync(Recording r, String url, CancellationToken stop, Func`1 answering, Action`1 trouble) in D:\a\Dingus\Dingus\Services\RecordingService.cs:line 367
+
+[2026-12-23 14:09:08] Recording drop: the provider refused the connection – your plan's connection limit may be reached (try 7)
+
+[2026-12-23 14:09:08] Recording drop: the provider refused the connection – your plan's connection limit may be reached (try 8)
+
+[2026-12-23 14:09:09] Recording drop: the provider refused the connection – your plan's connection limit may be reached (try 9)
+
+[2026-12-23 14:09:09] Recording drop: the provider refused the connection – your plan's connection limit may be reached (try 10)
+
+[2026-12-23 14:09:09] Recording drop: the provider refused the connection – your plan's connection limit may be reached (try 11)
+
+[2026-12-23 14:09:09] Recording drop: the provider refused the connection – your plan's connection limit may be reached (try 12)
+
+[2026-12-23 14:09:13] Recording drop: smoothed 19 jump(s) in the stream's timeline
+
+[2026-12-23 14:09:13] System.IO.IOException: the provider refused the connection – your plan's connection limit may be reached
+   at Dingus.Services.RecordingService.RecordAsync(Recording r, String url, CancellationToken stop, Func`1 answering, Action`1 trouble) in D:\a\Dingus\Dingus\Services\RecordingService.cs:line 367
+
+[2026-12-23 14:09:13] System.IO.IOException: the provider refused the connection – your plan's connection limit may be reached
+   at Dingus.Services.RecordingService.RecordAsync(Recording r, String url, CancellationToken stop, Func`1 answering, Action`1 trouble) in D:\a\Dingus\Dingus\Services\RecordingService.cs:line 367
+
+[2026-12-23 14:09:14] System.IO.IOException: the provider refused the connection – your plan's connection limit may be reached
+   at Dingus.Services.RecordingService.RecordAsync(Recording r, String url, CancellationToken stop, Func`1 answering, Action`1 trouble) in D:\a\Dingus\Dingus\Services\RecordingService.cs:line 367
+
+[2026-12-23 14:09:14] System.IO.IOException: the provider refused the connection – your plan's connection limit may be reached
+   at Dingus.Services.RecordingService.RecordAsync(Recording r, String url, CancellationToken stop, Func`1 answering, Action`1 trouble) in D:\a\Dingus\Dingus\Services\RecordingService.cs:line 367
+
+[2026-12-23 14:09:14] System.IO.IOException: the provider refused the connection – your plan's connection limit may be reached
+   at Dingus.Services.RecordingService.RecordAsync(Recording r, String url, CancellationToken stop, Func`1 answering, Action`1 trouble) in D:\a\Dingus\Dingus\Services\RecordingService.cs:line 367
+
+[2026-12-23 14:09:14] System.IO.IOException: the provider refused the connection – your plan's connection limit may be reached
+   at Dingus.Services.RecordingService.RecordAsync(Recording r, String url, CancellationToken stop, Func`1 answering, Action`1 trouble) in D:\a\Dingus\Dingus\Services\RecordingService.cs:line 367
+
+[2026-12-23 14:09:14] Recording dead: the provider refused the connection – your plan's connection limit may be reached (try 7)
+
+[2026-12-23 14:09:14] Recording dead: the provider refused the connection – your plan's connection limit may be reached (try 8)
+
+[2026-12-23 14:09:15] Recording dead: the provider refused the connection – your plan's connection limit may be reached (try 9)
+
+[2026-12-23 14:09:15] Recording dead: the provider refused the connection – your plan's connection limit may be reached (try 10)
+
+[2026-12-23 14:09:15] Recording dead: the provider refused the connection – your plan's connection limit may be reached (try 11)
+
+[2026-12-23 14:09:15] Recording dead: the provider refused the connection – your plan's connection limit may be reached (try 12)
+
+[2026-12-23 14:09:16] System.Net.Http.HttpRequestException: Response status code does not indicate success: 404 (Not Found).
+   at System.Net.Http.HttpResponseMessage.EnsureSuccessStatusCode()
+   at Dingus.Services.EpgService.DownloadCoreAsync(String url, String dest, CancellationToken ct, String keep) in D:\a\Dingus\Dingus\Services\EpgService.cs:line 189
+   at Dingus.Services.EpgService.<>c__DisplayClass13_0.<<DownloadAllAsync>b__2>d.MoveNext() in D:\a\Dingus\Dingus\Services\EpgService.cs:line 236
+
+[2026-12-23 14:09:16] System.Net.Http.HttpRequestException: Response status code does not indicate success: 404 (Not Found).
+   at System.Net.Http.HttpResponseMessage.EnsureSuccessStatusCode()
+   at Dingus.Services.EpgService.DownloadCoreAsync(String url, String dest, CancellationToken ct, String keep) in D:\a\Dingus\Dingus\Services\EpgService.cs:line 189
+   at Dingus.Services.EpgService.<>c__DisplayClass13_0.<<DownloadAllAsync>b__2>d.MoveNext() in D:\a\Dingus\Dingus\Services\EpgService.cs:line 236
+
+[2026-12-23 14:09:26] Merged 1 matching category
+
