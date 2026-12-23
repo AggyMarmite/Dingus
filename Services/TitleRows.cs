@@ -109,11 +109,12 @@ public static class TitleRows
     {
         var data = DataService.Instance.Catalog;
         var works = await Tmdb.PersonWorksAsync(personId);
+        var (hiddenFilms, hiddenShows) = (DataService.Instance.HiddenSet("vod"), DataService.Instance.HiddenSet("series"));
         return await Task.Run(() =>
         {
             int Y(string y) => int.TryParse((y ?? "").Split('-')[0], out var n) ? n : 0;
-            var films = Tmdb.Match(Films(data), works.Where(w => !w.Tv), 200).OrderByDescending(m => Y(m.Year)).ToList();
-            var shows = Tmdb.Match(Shows(data), works.Where(w => w.Tv), 200).OrderByDescending(s => Y(s.Year)).ToList();
+            var films = Tmdb.Match(Films(data), works.Where(w => !w.Tv), 200).Where(m => !hiddenFilms.Contains(m.CategoryId)).OrderByDescending(m => Y(m.Year)).ToList();
+            var shows = Tmdb.Match(Shows(data), works.Where(w => w.Tv), 200).Where(s => !hiddenShows.Contains(s.CategoryId)).OrderByDescending(s => Y(s.Year)).ToList();
             return (films, shows);
         });
     }

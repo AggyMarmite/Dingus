@@ -101,6 +101,56 @@ public static class M3uParser
         return data;
     }
 
+    /// <summary>
+    /// An entry's id is its address – which changes with the password or server in it, and favourites, hidden channels,
+    /// recordings and "continue watching" go by the id. So an entry that was in the playlist before (same address, or
+    /// the same name and end of the address) keeps the id it had.
+    /// </summary>
+    internal static void KeepIds(CatalogData fresh, CatalogData had)
+    {
+        Keep(fresh.Channels, had.Channels, c => (c.Id, c.Url, c.Name), (c, id) => c.Id = id);
+        Keep(fresh.Movies, had.Movies, m => (m.Id, m.Url, m.Name), (m, id) => m.Id = id);
+        static List<Episode> All(CatalogData d) => d.Series.Where(s => s.Episodes != null).SelectMany(s => s.Episodes).ToList();
+        Keep(All(fresh), All(had), e => (e.Id, e.Url, e.Title), (e, id) => e.Id = id);
+    }
+
+    static void Keep<T>(List<T> fresh, List<T> had, Func<T, (string Id, string Url, string Name)> of, Action<T, string> set)
+    {
+        if (fresh.Count == 0 || had.Count == 0) return;
+        var byUrl = new Dictionary<string, string>();
+        var byTail = new Dictionary<string, string>(); // null: several alike, so there's no telling which
+        foreach (var x in had)
+        {
+            var (id, url, name) = of(x);
+            if (url == null) continue;
+            byUrl.TryAdd(url, id);
+            var t = Tail(url, name);
+            byTail[t] = byTail.ContainsKey(t) ? null : id;
+        }
+        var alike = new HashSet<string>();
+        var seen = new HashSet<string>();
+        var taken = new HashSet<string>();
+        foreach (var x in fresh)
+        {
+            var (_, url, name) = of(x);
+            if (!seen.Add(Tail(url, name))) alike.Add(Tail(url, name));
+            if (byUrl.TryGetValue(url, out var id)) { set(x, id); taken.Add(id); }
+        }
+        foreach (var x in fresh)
+        {
+            var (_, url, name) = of(x);
+            if (byUrl.ContainsKey(url)) continue;
+            var t = Tail(url, name);
+            if (!alike.Contains(t) && byTail.TryGetValue(t, out var id) && id != null && taken.Add(id)) set(x, id);
+        }
+    }
+
+    static string Tail(string url, string name)
+    {
+        var path = url.Split('?', '#')[0];
+        return path[(path.LastIndexOf('/') + 1)..] + "\n" + name;
+    }
+
     enum Kind { Live, Movie, Series }
 
     static Kind Classify(string url)

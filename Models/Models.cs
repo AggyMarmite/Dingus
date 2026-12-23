@@ -89,6 +89,8 @@ public class AppSettings
     /// <summary>What you've searched for and opened, newest first (Search shows them before you type).</summary>
     public List<string> RecentSearches { get; set; } = new();
     public string ActivePlaylistId { get; set; }
+    /// <summary>The playlist whose logos and ratings were kept before each playlist had its own ("-" = none).</summary>
+    public string TitlesPlaylist { get; set; }
     public bool HardwareDecoding { get; set; } = true;
     public int NetworkCachingMs { get; set; } = 1500;
     public bool PreferHls { get; set; }

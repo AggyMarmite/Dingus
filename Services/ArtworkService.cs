@@ -48,12 +48,12 @@ public static class ArtworkService
             var key = EpgService.Norm(title);
             if (key.Length < 2) return null;
 
-            // Your own Films / TV Shows lists.
+            // Your own Films / TV Shows lists. (In the background: a big library takes a moment to look through.)
             var cat = DataService.Instance.Catalog;
-            var show = cat.Series.FirstOrDefault(s => s.Cover != null && EpgService.Norm(s.Name) == key);
-            if (show != null) return show.Cover;
-            var film = cat.Movies.FirstOrDefault(m => m.Poster != null && EpgService.Norm(StripYear(m.Name)) == key);
-            if (film != null) return film.Poster;
+            var mine = await Task.Run(() =>
+                cat.Series.FirstOrDefault(s => s.Cover != null && EpgService.Norm(s.Name) == key)?.Cover ??
+                cat.Movies.FirstOrDefault(m => m.Poster != null && EpgService.Norm(StripYear(m.Name)) == key)?.Poster);
+            if (mine != null) return mine;
 
             if (!SettingsStore.Current.OnlineArtwork) return null;
 

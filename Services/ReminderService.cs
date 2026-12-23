@@ -43,10 +43,13 @@ public static partial class ReminderService
         Tick();
     }
 
+    /// <summary>Set in the playlist in use (another's channel with the same number is a different channel).</summary>
+    static bool Here(Reminder r) => r.PlaylistId == DataService.Instance.Active?.Id;
+
     public static bool Has(string channelId, DateTime start)
     {
         if (_items.Count == 0 || channelId == null) return false;
-        foreach (var r in _items) if (r.ChannelId == channelId && r.Start == start) return true;
+        foreach (var r in _items) if (r.ChannelId == channelId && r.Start == start && Here(r)) return true;
         return false;
     }
 
@@ -54,7 +57,7 @@ public static partial class ReminderService
     public static bool Toggle(string channelId, string channelName, Programme p, List<string> teams = null)
     {
         if (channelId == null || p == null) return false;
-        var existing = _items.FirstOrDefault(r => r.ChannelId == channelId && r.Start == p.Start);
+        var existing = _items.FirstOrDefault(r => r.ChannelId == channelId && r.Start == p.Start && Here(r));
         if (existing != null) _items.Remove(existing);
         else _items.Add(new Reminder
         {

@@ -13,7 +13,7 @@ public static class ChannelMerger
     // Country/region tag at the start ("UK:", "UK |", "[US]", "|DE|") – kept, so UK and US Fox stay separate.
     static readonly Regex CountryRx = new(@"^\s*(?:\[\s*([a-z]{2,3})\s*\]|\|\s*([a-z]{2,3})\s*\||([a-z]{2,3})\s*[:|]|([A-Z]{2,3})\s+-\s+)",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    static readonly Regex BackupRx = new(@"\b(?:backup|back\s*up|bkp|b/u|alt(?:ernative)?|reserve|mirror|feed\s*\d|server\s*\d|link\s*\d|\(\s*\d\s*\))",
+    static readonly Regex BackupRx = new(@"\b(?:(?:backups?|back\s*up|bkp|b/u|alt(?:ernative)?|reserve|mirror|feed\s*\d|server\s*\d|link\s*\d)(?![a-z])|\(\s*\d\s*\))", // (not "Altitude")
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
     static readonly Regex UhdRx = new(@"\b(?:uhd|4k|2160p?|ultra\s*hd)\b|ᵁᴴᴰ", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     static readonly Regex FhdRx = new(@"\b(?:fhd|1080[pi]?|full\s*hd)\b|ᶠᴴᴰ", RegexOptions.Compiled | RegexOptions.IgnoreCase);

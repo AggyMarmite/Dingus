@@ -525,7 +525,7 @@
                         </StackPanel>
                     </DockPanel>
                     <CheckBox x:Name="BackupPasswordsToggle" Style="{StaticResource Tick}" Margin="0,14,0,0">
-                        <TextBlock TextWrapping="Wrap" Text="Include playlist passwords (saved in plain text in the backup file – keep it private)"/>
+                        <TextBlock TextWrapping="Wrap" Text="Include playlist passwords and links (saved in plain text in the backup file – keep it private)"/>
                     </CheckBox>
                 </StackPanel>
             </Border>

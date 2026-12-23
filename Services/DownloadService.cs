@@ -347,7 +347,14 @@ public static class DownloadService
     {
         _running = d;
         using var cts = _current = new CancellationTokenSource();
-        int failures = 0;
+        int failures = 0, refusals = 0;
+        long furthest = d.Bytes;
+        async Task<bool> Pause(double seconds)
+        {
+            Raise();
+            try { await Task.Delay(TimeSpan.FromSeconds(seconds * RetryScale), cts.Token); return true; }
+            catch (OperationCanceledException) { if (d.Status == DownloadStatus.Downloading) d.Status = DownloadStatus.Queued; Save(); Raise(); return false; }
+        }
         try
         {
             while (d.Status is DownloadStatus.Queued or DownloadStatus.Downloading or DownloadStatus.Waiting)
@@ -383,16 +390,22 @@ public static class DownloadService
                     Fail(d, ex.Message);
                     return;
                 }
+                catch (RefusedException ex)
+                {
+                    // (Providers can count a connection for minutes after it's closed: you've just stopped watching, say.)
+                    if (++refusals > MaxRefusals) { Fail(d, ex.Message); return; }
+                    d.Error = "Waiting for your provider to let it start – trying again in a moment…";
+                    if (!await Pause(refusals < 4 ? 15 : 45)) return;
+                }
                 catch (Exception ex)
                 {
                     // A dropped connection or a server hiccup: try again (from where it got to), waiting a bit longer each time.
+                    if (d.Bytes > furthest + 1024 * 1024) { failures = refusals = 0; furthest = d.Bytes; } // (it had got further: a fresh count)
                     failures++;
                     Log.Info($"Download {d.Title}: {ex.Message} (try {failures})");
-                    if (failures > 6) { Fail(d, "The download kept stopping: " + Http.Friendly(ex) + ". Press Resume to try again."); return; }
-                    d.Error = $"Connection lost – trying again ({failures} of 6)…";
-                    Raise();
-                    try { await Task.Delay(TimeSpan.FromSeconds(Math.Min(60, 5 * failures * failures)), cts.Token); }
-                    catch (OperationCanceledException) { if (d.Status == DownloadStatus.Downloading) d.Status = DownloadStatus.Queued; Save(); Raise(); return; }
+                    if (failures > MaxTries) { Fail(d, "The download kept stopping: " + Http.Friendly(ex) + ". Press Resume to try again."); return; }
+                    d.Error = $"Connection lost – trying again ({failures} of {MaxTries})…";
+                    if (!await Pause(Math.Min(60, 5 * failures * failures))) return;
                 }
             }
         }
@@ -423,6 +436,16 @@ public static class DownloadService
 
     sealed class WaitForConnectionException : Exception { }
 
+    /// <summary>The provider turned it down – usually because it's still counting a connection that's only just closed.</summary>
+    sealed class RefusedException : Exception
+    {
+        public RefusedException(string m) : base(m) { }
+    }
+
+    const int MaxTries = 20, MaxRefusals = 12;
+    /// <summary>(The self-test tries again sooner.)</summary>
+    internal static double RetryScale = 1;
+
     static async Task TransferAsync(Download d, CancellationToken ct)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(d.FilePath)!);
@@ -443,6 +466,8 @@ public static class DownloadService
             d.Bytes = 0;
             throw new IOException("the file on the server changed – starting again");
         }
+        if (d.PlaylistId != null && (resp.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized || (int)resp.StatusCode == 458))
+            throw new RefusedException($"Your provider refused it ({(int)resp.StatusCode}) – it may not be available any more, or your plan's connections are in use.");
         if (resp.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.NotFound or HttpStatusCode.Gone or HttpStatusCode.Unauthorized)
             throw new FatalDownloadException(d.PlaylistId != null
                 ? $"Your provider refused it ({(int)resp.StatusCode}) – it may not be available any more, or your plan's connections are in use."

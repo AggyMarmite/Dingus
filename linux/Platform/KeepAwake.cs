@@ -30,7 +30,7 @@ public static class KeepAwake
                 : new ProcessStartInfo("systemd-inhibit", $"--what={what} --who=Dingus --why=\"{why}\" --mode=block sh -c \"while kill -0 {Environment.ProcessId} 2>/dev/null; do sleep 5; done\"");
             psi.UseShellExecute = false; psi.CreateNoWindow = true;
             psi.RedirectStandardError = true; psi.RedirectStandardOutput = true;
-            p = Process.Start(psi);
+            p = Process.Start(Os.Clean(psi));
         }
         catch { p = null; } // not every Linux system has systemd – nothing else to do
     }

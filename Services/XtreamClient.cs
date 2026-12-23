@@ -206,11 +206,21 @@ public class XtreamClient
                 Trial = ui.Str("is_trial") == "1",
             };
             var exp = ui.Long("exp_date");
-            if (exp > 0) acc.ExpiresUtc = DateTimeOffset.FromUnixTimeSeconds(exp).UtcDateTime;
+            if (exp is > 0 and < 253402300800) acc.ExpiresUtc = DateTimeOffset.FromUnixTimeSeconds(exp).UtcDateTime;
             if (root.TryGetProperty("server_info", out var si) && si.ValueKind == JsonValueKind.Object)
                 acc.ServerTimeZone = si.NonEmpty("timezone");
             return acc;
         }
+    }
+
+    /// <summary>Why the provider isn't giving this account anything (expired, banned…), or null when it should be.</summary>
+    internal static string Refusal(AccountInfo a)
+    {
+        if (a == null) return null;
+        var status = (a.Status ?? "").Trim().ToLowerInvariant();
+        if (status == "expired" || a.ExpiresUtc is DateTime e && e < DateTime.UtcNow)
+            return "your subscription has expired" + (a.ExpiresUtc is DateTime on && on < DateTime.UtcNow ? $" ({on.ToLocalTime():d MMM yyyy})" : "") + " – renew it with your provider";
+        return status is "banned" or "disabled" ? $"your provider says this account is {status}" : null;
     }
 
     public Task<List<Category>> GetCategoriesAsync(string action, CancellationToken ct = default) =>

@@ -469,7 +469,7 @@ public static partial class Vpn
                 while (!ct.IsCancellationRequested && S.VpnOn)
                 {
                     var all = Locations();
-                    if (all.Count == 0) return;
+                    if (all.Count == 0) { Set(State.Dropped, "No locations to try  ·  add one in Settings → VPN"); return; }
                     // Ones that worked before first, then the rest; the one that just failed last.
                     var order = all.OrderBy(l => S.VpnWorked.IndexOf(l.Name) is var i && i >= 0 ? i : 1000)
                         .ThenBy(l => l.Name == from?.Name ? 1 : 0).ToList();
@@ -512,7 +512,11 @@ public static partial class Vpn
                 }
             }
             catch (OperationCanceledException) { }
-            catch (Exception ex) { Log.Error(ex); }
+            catch (Exception ex)
+            {
+                Log.Error(ex);
+                if (!ct.IsCancellationRequested && S.VpnOn) Set(State.Dropped); // (back to the usual checks, rather than "finding a location" for ever)
+            }
         });
     }
 
@@ -584,6 +588,13 @@ public static partial class Vpn
             Volatile.Write(ref _watching, 0);
             try { File.Delete(conf); } catch { }
         }
+    }
+
+    /// <summary>The kill switch was turned on or off: what's playing (or waiting) follows it straight away.</summary>
+    public static void KillSwitchChanged()
+    {
+        Raise();
+        if (S.VpnOn && !S.VpnKillSwitch && Status != State.On) Switched?.Invoke(); // (streams that were held start)
     }
 
     /// <summary>The kill switch: nothing plays while the VPN is meant to be on but isn't connected.</summary>

@@ -35,17 +35,29 @@ public static class CategoryOrder
     {
         var s = Store;
         if (s == null) return;
-        var order = shown.ToList();
-        int i = order.IndexOf(id);
-        if (i < 0) return;
-        int j = delta == Top ? 0 : delta == Bottom ? order.Count - 1 : Math.Clamp(i + delta, 0, order.Count - 1);
-        if (i == j) return;
-        order.RemoveAt(i);
-        order.Insert(j, id);
-        // Keep any categories hidden right now in their old place at the end, so they aren't lost.
-        if (s.TryGetValue(kind, out var old)) order.AddRange(old.Where(x => !order.Contains(x)));
+        var data = DataService.Instance.Catalog;
+        var cats = kind switch { "vod" => data.VodCategories, "series" => data.SeriesCategories, _ => data.LiveCategories };
+        var order = Moved(s.GetValueOrDefault(kind), cats.Select(c => c.Id), shown, id, delta);
+        if (order == null) return;
         s[kind] = order;
         SettingsStore.Save();
+    }
+
+    /// <summary>
+    /// The whole order with <paramref name="id"/> moved past its neighbour among the ones <paramref name="shown"/>. Ones you've
+    /// hidden or locked keep their places in between (they used to be sent to the bottom). Null when there's nowhere to go.
+    /// </summary>
+    internal static List<string> Moved(IEnumerable<string> old, IEnumerable<string> all, IReadOnlyList<string> shown, string id, int delta)
+    {
+        int i = shown.ToList().IndexOf(id);
+        if (i < 0) return null;
+        int j = delta == Top ? 0 : delta == Bottom ? shown.Count - 1 : Math.Clamp(i + delta, 0, shown.Count - 1);
+        if (i == j) return null;
+        var order = (old ?? Array.Empty<string>()).Concat(all).Distinct().ToList();
+        if (!shown.All(order.Contains)) order = shown.Concat(order).Distinct().ToList(); // (not known here: as you see them)
+        order.Remove(id);
+        order.Insert(order.IndexOf(shown[j]) + (j > i ? 1 : 0), id);
+        return order;
     }
 
     /// <summary>

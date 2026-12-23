@@ -280,6 +280,7 @@ public sealed class DataService
             else
             {
                 await Task.Run(() => Time("playlist: saving a copy", () => WriteCatalog(file, data)));
+                if (gen != _gen) return; // (another playlist chosen meanwhile)
                 RemoveDividers(data); // (on screen only: the saved copy keeps them, so the switch can bring them back)
                 MergeCategories(data);
                 Catalog = data;
@@ -295,6 +296,8 @@ public sealed class DataService
         {
             Log.Error(ex);
             _refreshFailed = true;
+            // (Back to the server in use: this may have been left on the last backup tried.)
+            if (gen == _gen && p.Type == PlaylistType.Xtream) Xtream = new XtreamClient(p);
             if (S.VpnOn && (Failover.IsDown(ex) || Failover.Refused(ex)))
             {
                 // Most likely the VPN location is blocked: find one that works – the playlist updates by itself then.
@@ -480,6 +483,14 @@ public sealed class DataService
         return true;
     }
 
+    /// <summary>Whether the playlist's server can be reached (moving to a backup when only that one can).</summary>
+    public async Task<bool> ServerAnswersAsync()
+    {
+        var p = Active;
+        if (p == null) return true;
+        return await Failover.AnswersAsync(p, _cts.Token) || await TryBackupAsync();
+    }
+
     /// <summary>A saved stream address, with the server swapped for the one in use.</summary>
     public string UseActiveServer(string url) => Failover.Rewrite(Active, url);
 
@@ -517,8 +528,15 @@ public sealed class DataService
 
         SetBusy(true, "Loading channels…");
         // (If the channels don't arrive – or there are suddenly none – the refresh fails and everything stays as it was.)
-        var liveCats = await ListAsync(() => x.GetCategoriesAsync("get_live_categories", ct), had.LiveCategories.Count > 0, false);
-        var live = await ListAsync(() => x.GetLiveStreamsAsync(ct), had.Channels.Count > 0, false);
+        List<Category> liveCats;
+        List<Channel> live;
+        try
+        {
+            liveCats = await ListAsync(() => x.GetCategoriesAsync("get_live_categories", ct), had.LiveCategories.Count > 0, false);
+            live = await ListAsync(() => x.GetLiveStreamsAsync(ct), had.Channels.Count > 0, false);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested && XtreamClient.Refusal(account) is { } why) { throw new InvalidOperationException(why, ex); }
+        if (live.Count == 0 && XtreamClient.Refusal(account) is { } refused) throw new InvalidOperationException(refused);
 
         List<Category> vodCats = new(), serCats = new();
         List<Movie> movies = new();
@@ -567,16 +585,18 @@ public sealed class DataService
         var src = Failover.Active(p)?.Trim() ?? "";
         _kept = null;
         _partMissing = false;
-        bool hadSome = _catalogFor == p.Id && Catalog.Channels.Count + Catalog.Movies.Count + Catalog.Series.Count > 0;
+        var had = _catalogFor == p.Id ? Catalog : new CatalogData();
+        bool hadSome = had.Channels.Count + had.Movies.Count + had.Series.Count > 0;
+        CatalogData Read(TextReader r) { var d = M3uParser.Parse(r); M3uParser.KeepIds(d, had); return d; }
         SetBusy(true, "Downloading playlist…");
         if (File.Exists(src))
-            return await Task.Run(() => { using var r = new StreamReader(src); return M3uParser.Parse(r); }, ct);
+            return await Task.Run(() => { using var r = new StreamReader(src); return Read(r); }, ct);
 
         using var resp = await Http.Client.GetAsync(src, HttpCompletionOption.ResponseHeadersRead, ct);
         resp.EnsureSuccessStatusCode();
         await using var stream = await Http.BodyAsync(resp, ct);
         SetBusy(true, "Reading playlist…");
-        var data = await Task.Run(() => { using var r = new StreamReader(stream); return M3uParser.Parse(r); });
+        var data = await Task.Run(() => { using var r = new StreamReader(stream); return Read(r); });
         // An error page or an empty answer where there was a playlist before: keep what you had.
         if (hadSome && data.Channels.Count + data.Movies.Count + data.Series.Count == 0) throw new NotAListException();
         return data;
@@ -685,13 +705,15 @@ public sealed class DataService
     /// <summary>The film or show is in a hidden or locked category.</summary>
     public bool IsHiddenEntry(ResumeEntry e)
     {
+        var hidden = HiddenSet(e.Kind == "movie" ? "vod" : "series");
+        if (hidden.Count == 0) return false; // (nothing's hidden: no need to look through the whole library)
         if (e.Kind == "movie")
         {
             var m = Catalog.Movies.FirstOrDefault(x => x.Id == e.ItemId);
-            return m != null && HiddenSet("vod").Contains(m.CategoryId);
+            return m != null && hidden.Contains(m.CategoryId);
         }
         var s = Catalog.Series.FirstOrDefault(x => x.Id == e.SeriesId);
-        return s != null && HiddenSet("series").Contains(s.CategoryId);
+        return s != null && hidden.Contains(s.CategoryId);
     }
 
     public VodItem ResumeItem(ResumeEntry e)

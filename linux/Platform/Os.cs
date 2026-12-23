@@ -39,9 +39,32 @@ public static class Os
         {
             var psi = new ProcessStartInfo(Mac ? "open" : "xdg-open") { UseShellExecute = false };
             psi.ArgumentList.Add(target);
-            Process.Start(psi);
+            Process.Start(Clean(psi));
         }
         catch (Exception ex) { Log.Error(ex); }
+    }
+
+    /// <summary>
+    /// For starting something that isn't ours: the AppImage points programs at the libraries inside it, which other
+    /// programs (the browser, nmcli…) must not be given – they can fail to start with them.
+    /// </summary>
+    public static ProcessStartInfo Clean(ProcessStartInfo psi)
+    {
+        if (Environment.GetEnvironmentVariable("APPDIR") is not { Length: > 0 } inside) return psi;
+        foreach (var name in new[] { "LD_LIBRARY_PATH", "VLC_PLUGIN_PATH" })
+        {
+            if (!psi.Environment.TryGetValue(name, out var v) || v == null) continue;
+            var rest = Without(v, inside);
+            if (rest.Length == 0) psi.Environment.Remove(name); else psi.Environment[name] = rest;
+        }
+        return psi;
+    }
+
+    /// <summary>A list of folders (a:b:c) without the ones inside <paramref name="dir"/>.</summary>
+    internal static string Without(string paths, string dir)
+    {
+        dir = dir.TrimEnd('/');
+        return string.Join(':', paths.Split(':').Where(p => p.Length > 0 && p != dir && !p.StartsWith(dir + "/")));
     }
 
     public static string Quote(string s) => "\"" + s.Replace("\"", "\\\"") + "\"";
@@ -51,10 +74,10 @@ public static class Os
     {
         try
         {
-            using var p = Process.Start(new ProcessStartInfo(file, args)
+            using var p = Process.Start(Clean(new ProcessStartInfo(file, args)
             {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
-            });
+            }));
             if (p == null) return -1;
             p.StandardOutput.ReadToEndAsync();
             p.StandardError.ReadToEndAsync();

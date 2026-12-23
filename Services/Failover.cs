@@ -74,7 +74,8 @@ public static class Failover
         throw first ?? new HttpRequestException("Couldn't connect to the server");
     }
 
-    /// <summary>A quick "is anyone there?": any answer counts, even a refused login (that's the login's problem, not the server's).</summary>
+    /// <summary>A quick "is anyone there?": any answer counts, even a refused login (that's the login's problem, not the server's) –
+    /// but not "502 Bad Gateway" and the like, which is what stands in front of a server saying the server itself is down.</summary>
     static async Task<bool> ReachableAsync(PlaylistConfig p, string address, CancellationToken ct)
     {
         string url;
@@ -90,10 +91,26 @@ public static class Failover
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(TimeSpan.FromSeconds(6));
             using var resp = await Http.Client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cts.Token);
-            return true;
+            return (int)resp.StatusCode < 500;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch { return false; }
+    }
+
+    /// <summary>Whether the address in use answers.</summary>
+    public static Task<bool> AnswersAsync(PlaylistConfig p, CancellationToken ct) => ReachableAsync(p, Active(p), ct);
+
+    /// <summary>A live address (Xtream) on whichever of the playlist's servers answers, the one it's on first – for a recording,
+    /// without changing what the rest of Dingus uses. Null when it can't be moved, or none answers.</summary>
+    public static async Task<string> AnsweringAsync(PlaylistConfig p, string url, CancellationToken ct)
+    {
+        if (p == null || p.Type != PlaylistType.Xtream || !HasBackups(p)) return null;
+        var all = Addresses(p).Where(a => !string.IsNullOrWhiteSpace(a)).Select(XtreamClient.NormalizeServer).ToList();
+        var on = all.FirstOrDefault(b => url.StartsWith(b + "/", StringComparison.OrdinalIgnoreCase));
+        if (on == null) return null;
+        foreach (var b in all.OrderBy(b => b == on ? 0 : 1))
+            if (await ReachableAsync(p, b, ct)) return b + url[on.Length..];
+        return null;
     }
 
     /// <summary>Runs <paramref name="load"/> with the main address, then each backup (skipping ahead only when the server can't be reached).</summary>

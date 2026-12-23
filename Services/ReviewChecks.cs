@@ -43,11 +43,24 @@ public static class ReviewChecks
             await Check("reminders for a team you stop following", () => Task.FromResult(Unfollow()));
             await Check("VPN dropping", Vpn.SelfTestAsync);
             await Check("the VPN key's file", () => Task.FromResult(PrivateFile(dir)));
+            await Check("moving a category past hidden ones", () => Task.FromResult(Order()));
+            await Check("logins in a backup", () => Task.FromResult(BackupLinks()));
+            await Check("an expired subscription", () => Task.FromResult(Expired()));
+            await Check("names that only look like backups", () => Task.FromResult(BackupNames()));
+            await Check("guide times without seconds", () => Task.FromResult(GuideTimes()));
+            await Check("an M3U whose password changed", () => Task.FromResult(SameEntries()));
+            await Check("repairing a recording with rubbish in it", () => Rubbish(dir));
+#if LINUX
+            await Check("starting other programs", () => Task.FromResult(Os.Without("/tmp/a/usr/lib:/tmp/a/usr/lib/vlc:/opt/lib:/tmp/ab", "/tmp/a/") is "/opt/lib:/tmp/ab" ? null : "the AppImage's own folders were left in"));
+#endif
             using var web = new Web();
+            await Check("a guide that comes back empty", () => EmptyGuide(web, dir));
             await Check("refresh with a part missing", () => Lists(web));
             await Check("download that goes silent", () => Silent(web));
             await Check("recording an HLS channel", () => Hls(web, dir));
             await Check("recording a channel that hangs up", () => HangsUp(web, dir));
+            await Check("recording through a long drop", () => LongDrop(web, dir));
+            await Check("a download the provider refuses at first", () => Refused(web, dir));
             await Check("guide source that's down", () => Guides(web, dir));
         }
         finally { try { Directory.Delete(dir, true); } catch { } }
@@ -319,6 +332,76 @@ public static class ReviewChecks
         return web.HangUps is >= 1 and <= 6 ? null : $"the provider was asked {web.HangUps} times in 6 seconds";
     }
 
+    static string Order()
+    {
+        string M(string old, string id, int delta) => CategoryOrder.Moved(old?.Split(' '), "a h1 b h2 c".Split(' '), new[] { "a", "b", "c" }, id, delta) is { } l ? string.Join(" ", l) : null;
+        foreach (var (got, want) in new[]
+                 {
+                     (M(null, "a", 1), "h1 b a h2 c"), (M(null, "c", -1), "a h1 c b h2"), (M(null, "c", CategoryOrder.Top), "c a h1 b h2"), (M(null, "a", CategoryOrder.Bottom), "h1 b h2 c a"),
+                     (M(null, "a", -1), null), (M(null, "x", 1), null),
+                 })
+            if (got != want) return $"“{got}”, not “{want}”";
+        return null;
+    }
+
+    static string BackupLinks()
+    {
+        const string link = "http://tv.example:80/get.php?username=me&password=secret", path = "https://tv.example/playlist/me/secret/m3u", guide = "http://tv.example/xmltv.php?username=me&password=secret", open = "https://guides.example/uk.xml.gz";
+        foreach (var (u, whole) in new[] { (link, true), (path, true), (guide, false) })
+        {
+            var kept = Backup.WithoutLogin(u, whole);
+            if (kept.Contains("secret") || kept.Contains("=me") || kept.Contains("/me")) return "a login was left in: " + kept;
+            if (Backup.WithLogin(kept, new[] { open, u }, whole) != u) return "restoring on the same PC lost the link: " + kept;
+            if (Backup.WithLogin(kept, new[] { open }, whole) != kept) return "another link was put in its place";
+        }
+        foreach (var u in new[] { open, "@provider", @"C:\tv\guide.xml", "/home/me/guide.xml", "" })
+            if (Backup.WithoutLogin(u, wholeLink: false) != u) return "a link with no login was changed: " + u;
+        return Backup.WithoutLogin("/home/me/list.m3u", wholeLink: true) == "/home/me/list.m3u" ? null : "a file on this PC was changed";
+    }
+
+    static async Task<string> LongDrop(Web web, string dir)
+    {
+        RecordingService.RetryScale = 0.02;
+        try
+        {
+            string told = null; int asked = 0;
+            var r = Rec(dir, "drop", 6);
+            web.Refuse = 12; // (more tries than it used to make)
+            await RecordingService.RecordAsync(r, web.Base + "/flaky.ts", CancellationToken.None, () => { asked++; return Task.FromResult<string>(null); }, why => told = why);
+            if (r.Bytes == 0) return "it gave up before the channel was back";
+            if (told == null || asked == 0) return "it didn't say it was having trouble, or look for a backup server";
+            if (new FileInfo(r.FilePath).Length != r.Bytes) return "the file isn't as long as it should be";
+            r = Rec(dir, "dead", 2);
+            web.Refuse = int.MaxValue;
+            try { await RecordingService.RecordAsync(r, web.Base + "/flaky.ts", CancellationToken.None); return "a channel that never came was called recorded"; }
+            catch (IOException) { }
+            if (RecordingService.GapNote(TimeSpan.FromSeconds(30)) != null || RecordingService.GapNote(TimeSpan.FromMinutes(4))?.Contains("4 min") != true) return "a gap isn't described properly";
+            return null;
+        }
+        finally { RecordingService.RetryScale = 1; web.Refuse = 0; }
+    }
+
+    static async Task<string> Refused(Web web, string dir)
+    {
+        var old = SettingsStore.Current.DownloadsFolder;
+        DownloadService.RetryScale = 0.01;
+        Download d = null;
+        try
+        {
+            SettingsStore.Current.DownloadsFolder = Path.Combine(dir, "refused");
+            web.Refuse = 3;
+            d = DownloadService.Add(new VodItem { Kind = "movie", Title = "Refused At First", Url = web.Base + "/flaky.ts", ResumeKey = "m:selftest-refused", ItemId = "r", Ext = "ts" }, "selftest-playlist");
+            for (int i = 0; i < 100 && d.Status is not (DownloadStatus.Done or DownloadStatus.Failed); i++) await Task.Delay(200);
+            return d.Status == DownloadStatus.Done ? null : $"{d.Status}: {d.Error ?? d.WaitReason}";
+        }
+        finally
+        {
+            DownloadService.RetryScale = 1; web.Refuse = 0;
+            if (d != null) DownloadService.Remove(d);
+            SettingsStore.Current.DownloadsFolder = old;
+        }
+    }
+
     static async Task<string> Guides(Web web, string dir)
     {
         var dest = Path.Combine(dir, "epg.xml");
@@ -339,6 +422,84 @@ public static class ReviewChecks
         return Has("Show a3", "Show b3") && !got.Contains("Show a1") ? null : "with both back, the old listings were still there";
     }
 
+    static string Expired()
+    {
+        var gone = DateTime.UtcNow.AddDays(-3);
+        if (XtreamClient.Refusal(new AccountInfo { Status = "Active", ExpiresUtc = DateTime.UtcNow.AddDays(3) }) != null) return "a working account was called expired";
+        if (XtreamClient.Refusal(new AccountInfo { Status = "Active" }) != null || XtreamClient.Refusal(null) != null) return "an account with no expiry was called expired";
+        if (XtreamClient.Refusal(new AccountInfo { Status = "Active", ExpiresUtc = gone })?.Contains("expired") != true) return "a date that's passed wasn't noticed";
+        if (XtreamClient.Refusal(new AccountInfo { Status = "Expired" })?.Contains("expired") != true) return "“Expired” wasn't noticed";
+        return XtreamClient.Refusal(new AccountInfo { Status = "Banned" })?.Contains("banned") == true ? null : "“Banned” wasn't noticed";
+    }
+
+    static string BackupNames()
+    {
+        foreach (var n in new[] { "Altitude", "UK: Alternatives", "Altitude 2 HD", "Mirrors", "Sky Sports 1" })
+            if (ChannelMerger.IsBackup(new Channel { Name = n })) return $"“{n}” was taken for a backup";
+        foreach (var n in new[] { "Sports 1 (Backup)", "Sports 1 backup2", "Sports 1 ALT", "Sports 1 Alt 2", "Sports 1 Feed 2", "Sports 1 alternative" })
+            if (!ChannelMerger.IsBackup(new Channel { Name = n })) return $"“{n}” wasn't taken for a backup";
+        return null;
+    }
+
+    static string GuideTimes()
+    {
+        var full = EpgService.ParseTime("20260102183000 +0100", 0);
+        if (full == null) return "an ordinary time wasn't read";
+        foreach (var t in new[] { "202601021830 +0100", "20260102183000+0100", "202601021730 +0000" })
+            if (EpgService.ParseTime(t, 0) != full) return $"“{t}” was read as {EpgService.ParseTime(t, 0)}";
+        return EpgService.ParseTime("20260102", 0) == null ? null : "a date with no time was accepted";
+    }
+
+    static string SameEntries()
+    {
+        CatalogData Read(string server, string pass)
+        {
+            string L(string tail, string name, string group) => $"#EXTINF:-1 group-title=\"{group}\",{name}\nhttp://{server}/{tail.Replace("$", "me/" + pass)}\n";
+            return M3uParser.Parse(new StringReader("#EXTM3U\n" + L("live/$/1.ts", "One", "A") + L("live/$/2.ts", "Two", "A") + L("x/$/index.m3u8", "Same", "A") + L("y/$/index.m3u8", "Same", "A")
+                + L("movie/$/3.mkv", "Film", "F") + L("series/$/4.mkv", "Show S01E01", "S")));
+        }
+        var first = Read("a.example", "old");
+        var second = Read("b.example", "new");
+        M3uParser.KeepIds(second, first);
+        if (second.Channels[0].Id != first.Channels[0].Id || second.Channels[1].Id != first.Channels[1].Id) return "a channel lost its id";
+        if (!second.Channels[0].Url.Contains("b.example/live/me/new/")) return "the old address was kept: " + second.Channels[0].Url;
+        if (second.Movies[0].Id != first.Movies[0].Id || second.Series[0].Episodes[0].Id != first.Series[0].Episodes[0].Id) return "a film or episode lost its id";
+        if (second.Channels[2].Id == first.Channels[2].Id || second.Channels[2].Id == second.Channels[3].Id) return "two alike were mixed up";
+        var third = Read("b.example", "new"); // the next refresh: same addresses, still the first ids
+        M3uParser.KeepIds(third, second);
+        return third.Channels.Select(c => c.Id).SequenceEqual(second.Channels.Select(c => c.Id)) && third.Movies[0].Id == first.Movies[0].Id ? null : "the ids changed at the next refresh";
+    }
+
+    static async Task<string> Rubbish(string dir)
+    {
+        var path = Path.Combine(dir, "rubbish.ts");
+        var file = new List<byte>();
+        file.AddRange(Web.Piece(1));
+        file.AddRange(new byte[5003]);
+        for (int n = 100; n < 200; n++) file.AddRange(Web.Piece(n)); // (more than it holds at once)
+        await File.WriteAllBytesAsync(path, file.ToArray());
+        int jumps = await TsTimeline.RepairFileAsync(path);
+        if (jumps != 1) return $"{jumps} jumps found, not 1";
+        long now = new FileInfo(path).Length;
+        return now == file.Count ? null : $"{file.Count} bytes became {now}";
+    }
+
+    static async Task<string> EmptyGuide(Web web, string dir)
+    {
+        var dest = Path.Combine(dir, "empty-epg.xml");
+        await EpgService.DownloadAllAsync(new[] { web.Base + "/guide/a" }, dest, CancellationToken.None);
+        if (!EpgService.HasListings(dest)) return "the guide has no listings";
+        foreach (var urls in new[] { new[] { web.Base + "/guide/empty" }, new[] { web.Base + "/guide/empty", web.Base + "/guide/empty?2" } })
+        {
+            try { await EpgService.DownloadAllAsync(urls, dest, CancellationToken.None); return "an empty guide was taken"; }
+            catch (InvalidOperationException) { }
+            if (!EpgService.HasListings(dest)) return "the listings were lost";
+        }
+        File.Delete(dest);
+        await EpgService.DownloadAllAsync(new[] { web.Base + "/guide/empty" }, dest, CancellationToken.None); // (nothing to keep: as it is)
+        return File.Exists(dest) ? null : "a first guide with nothing in it wasn't saved";
+    }
+
     /// <summary>A pretend provider.</summary>
     sealed class Web : IDisposable
     {
@@ -347,7 +508,7 @@ public static class ReviewChecks
         public string Base { get; }
         public volatile string Films = "[]", GuideDown;
         public volatile int GuideRound = 1;
-        public int HangUps;
+        public int HangUps, Refuse;
         DateTime _hls;
         public void StartHls() => _hls = DateTime.UtcNow;
 
@@ -389,6 +550,11 @@ public static class ReviewChecks
                     return;
                 }
                 else if (path == "/hangup.ts") { Interlocked.Increment(ref HangUps); body = Array.Empty<byte>(); }
+                else if (path == "/flaky.ts")
+                {
+                    if (Refuse > 0) { if (Refuse < int.MaxValue) Interlocked.Decrement(ref Refuse); c.Response.StatusCode = 403; c.Response.Close(); return; }
+                    body = Piece(1);
+                }
                 else if (path is "/live/list.m3u8" or "/live/unlabelled")
                     // The channel's address leads to its best quality.
                     body = Encoding.UTF8.GetBytes("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=100,CODECS=\"a,b\"\nlow/none.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=900\nhigh/list.m3u8\n");
@@ -411,13 +577,14 @@ public static class ReviewChecks
 
         string Guide(string which)
         {
+            if (which == "empty") return "<?xml version=\"1.0\"?><tv><channel id=\"a.uk\"><display-name>A</display-name></channel><!-- nothing on --></tv>";
             string P(string ch, string title) => $"<programme start=\"20300101000000 +0000\" stop=\"20300101010000 +0000\" channel=\"{ch}\"><title>{title}</title></programme>";
             return $"<?xml version=\"1.0\"?><tv><channel id=\"{which}.uk\"><display-name>{which}</display-name></channel><channel id=\"both.uk\"><display-name>Both</display-name></channel>"
                 + P(which + ".uk", $"Show {which}{GuideRound}") + P("both.uk", "Shared from " + which) + "</tv>";
         }
 
         /// <summary>A second of pretend video: whole packets marked with the piece's number, the clock running on.</summary>
-        static byte[] Piece(int n)
+        internal static byte[] Piece(int n)
         {
             var b = new byte[PiecePackets * 188];
             for (int i = 0; i < PiecePackets; i++)

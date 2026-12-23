@@ -47,6 +47,7 @@ public partial class MainWindow : Window
     DateTime _lastProgressUtc, _lastReconnectUtc, _lastSaveUtc;
     int _lastShown, _lastLost, _reconnects;
     bool _slotWaited;          // already waited for a free connection for this stream
+    bool _waitingForServer;    // the internet or the provider has dropped: waiting for it to come back
     bool _waitingForSlot;      // waiting for the provider to free a connection right now
     DateTime _netChangedUtc;   // when the network last changed (VPN switch etc.)
     bool _triedBackup, _backupBusy; // the playlist's backup server has been tried for this stream / is being tried now
@@ -360,8 +361,14 @@ public partial class MainWindow : Window
             Height = Math.Max(MinHeight, h);
             if (s.WindowLeft is double l && s.WindowTop is double t)
             {
-                WindowStartupLocation = WindowStartupLocation.Manual;
-                Position = new PixelPoint((int)l, (int)t);
+                // (Only where there's a screen now: a monitor that's been unplugged would leave the window out of sight.)
+                var bar = new PixelRect((int)l + 60, (int)t + 10, 200, 30);
+                if (Screens?.All is not { Count: > 0 } all || all.Any(x => x.Bounds.Intersects(bar)))
+                {
+                    WindowStartupLocation = WindowStartupLocation.Manual;
+                    Position = new PixelPoint((int)l, (int)t);
+                }
+                else WindowStartupLocation = WindowStartupLocation.CenterScreen;
             }
             return;
         }
@@ -913,6 +920,7 @@ public partial class MainWindow : Window
         _nowLive = true;
         _nowChannel = identity;
         _vod = null;
+        HideUpNext(); // (or the next episode would start over the channel)
         StopExtras();
         SettingsStore.Current.LastChannelId = identity.Id;
         _guide.SetPreviewPlaying(true);
@@ -1631,7 +1639,9 @@ public partial class MainWindow : Window
 
         KeepAwake.Set(h.State is VLCState.Playing or VLCState.Buffering or VLCState.Opening);
         var now = DateTime.UtcNow;
-        bool progressed = h.DisplayedPictures != _lastShown || Math.Abs(h.TimeMs - _lastTime) > 200;
+        // (Only while it's playing: a stream being stopped goes back to nought, which isn't it getting going again.)
+        bool progressed = h.State is VLCState.Playing or VLCState.Buffering &&
+                          (h.DisplayedPictures != _lastShown || Math.Abs(h.TimeMs - _lastTime) > 200);
         int lostDelta = Math.Max(0, h.LostPictures - _lastLost);
         _lastShown = h.DisplayedPictures;
         _lastLost = h.LostPictures;
@@ -1773,6 +1783,50 @@ public partial class MainWindow : Window
     /// or network switch and hasn't timed out at their end yet – wait for it to be freed, then start the channel.
     /// Returns false when that isn't the problem (or it never frees up), so the caller gives up as usual.
     /// </summary>
+    /// <summary>Waits while the playlist's server can't be reached, for up to an hour. False when it can be (so that's not what's wrong).</summary>
+    async Task<bool> WaitForServer(string url)
+    {
+        _reconnecting = _waitingForServer = true;
+        try
+        {
+            SetBuffering("Checking your connection…");
+            if (await ServerAnswers()) return _currentUrl != url;
+            if (_currentUrl != url) return true;
+            _svc.Stop();
+            Log.Info("The provider can't be reached: waiting for it");
+            SetBuffering("Your provider can't be reached. This carries on by itself when the connection's back.");
+            var until = DateTime.UtcNow.AddHours(1);
+            for (int n = 0; ; n++)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(n < 30 ? 5 : 20));
+                if (_currentUrl != url || _waitingForVpn) return true;
+                if (DateTime.UtcNow > until) return false;
+                if (_streamClosed || !await ServerAnswers()) continue; // (minimised: not until you're back)
+                if (_currentUrl != url || _waitingForVpn) return true;
+                if (!_streamClosed) break;
+            }
+            _currentUrl = DataService.Instance.UseActiveServer(url); // (it may be a backup that answered)
+            _reconnects = 0;
+            _reconnecting = _slotWaited = _triedBackup = false;
+            var back = _currentUrl;
+            Dispatcher.UIThread.Post(() => // once the wait has finished
+            {
+                if (_currentUrl != back) return;
+                // A merged channel starts from its best source again (going through them all is how it got here).
+                if (_nowLive && _variants.Count > 1) { _variantIdx = 0; if (PlayVariant()) ConfigureChrome(); }
+                else Reconnect();
+            });
+            return true;
+        }
+        finally { _waitingForServer = false; }
+    }
+
+    static async Task<bool> ServerAnswers()
+    {
+        try { return await DataService.Instance.ServerAnswersAsync(); }
+        catch (OperationCanceledException) { return false; } // (the playlist's being changed)
+    }
+
     async Task<bool> WaitForFreeConnection(string url)
     {
         _reconnecting = true;
@@ -1812,7 +1866,7 @@ public partial class MainWindow : Window
     {
         if (!CanSwitchSource) { Reconnect(); return; }
         var url = _currentUrl;
-        if (url == null || _svc == null || _backupBusy || _waitingForSlot || _waitingForVpn) return;
+        if (url == null || _svc == null || _backupBusy || _waitingForSlot || _waitingForServer || _waitingForVpn) return;
         if (HoldForVpn(url)) return;
         // Signs in again first: after a network or VPN change the provider often refuses streams until it has.
         _backupBusy = _reconnecting = true;
@@ -1827,7 +1881,7 @@ public partial class MainWindow : Window
     async void Reconnect()
     {
         var url = _currentUrl;
-        if (url == null || _svc == null || _backupBusy || _waitingForSlot || _waitingForVpn) return;
+        if (url == null || _svc == null || _backupBusy || _waitingForSlot || _waitingForServer || _waitingForVpn) return;
         if (HoldForVpn(url)) return; // (kill switch: it isn't the source's fault – carries on by itself once the VPN's connected)
         if (_nowLive && _variantIdx + 1 < _variants.Count) // (straight to the next version: no retrying one that's stuck)
         {
@@ -1859,6 +1913,8 @@ public partial class MainWindow : Window
 
         if (_reconnects >= MaxReconnects)
         {
+            // Nobody there at all (the broadband's dropped, say): carries on by itself once there is, instead of giving up.
+            if (!url.StartsWith("file:") && !SettingsStore.Current.VpnOn && await WaitForServer(url)) return;
             // Every connection in use (often one cut off by a VPN switch that the provider hasn't let go of yet): wait for it.
             if (_nowLive && !_slotWaited && !url.StartsWith("file:"))
             {
@@ -2236,6 +2292,8 @@ public partial class MainWindow : Window
             case Key.Space:
             case Key.MediaPlayPause:
                 _svc?.TogglePause(); return true;
+            case Key.MediaStop:
+                StopPlayback(); return true;
             case Key.M:
             case Key.VolumeMute:
                 ToggleMute(); return true;

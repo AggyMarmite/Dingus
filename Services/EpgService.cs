@@ -159,7 +159,28 @@ public static class EpgService
     public static Task DownloadAsync(string url, string dest, CancellationToken ct) =>
         Task.Run(() => DataService.TimeAsync("guide: downloading", async () => { await DownloadCoreAsync(url, dest, ct); return 0; }), ct);
 
-    static async Task DownloadCoreAsync(string url, string dest, CancellationToken ct)
+    /// <summary>Whether a guide file has any programmes in it (stops at the first).</summary>
+    internal static bool HasListings(string path)
+    {
+        if (!File.Exists(path)) return false;
+        using var s = OpenGuide(path);
+        var buf = new byte[1 << 16];
+        var want = "<programme"u8;
+        int have = 0;
+        while (true)
+        {
+            int n = s.Read(buf, have, buf.Length - have);
+            if (n <= 0) return false;
+            if (have == 0 && n >= 2 && (buf[0] == 0xFF && buf[1] == 0xFE || buf[0] == 0xFE && buf[1] == 0xFF)) return true; // (UTF-16: not looked into)
+            have += n;
+            if (buf.AsSpan(0, have).IndexOf(want) >= 0) return true;
+            int rest = Math.Min(have, want.Length - 1); // (it may be cut in two between reads)
+            Buffer.BlockCopy(buf, have - rest, buf, 0, rest);
+            have = rest;
+        }
+    }
+
+    static async Task DownloadCoreAsync(string url, string dest, CancellationToken ct, string keep = null)
     {
         var tmp = dest + ".part";
         if (File.Exists(url)) { File.Copy(url, dest, true); return; } // a guide file on this PC
@@ -170,7 +191,8 @@ public static class EpgService
             await using var fs = File.Create(tmp);
             await src.CopyToAsync(fs, ct);
         }
-        if (new FileInfo(tmp).Length < 64) { File.Delete(tmp); throw new InvalidOperationException("the guide was empty"); }
+        // Nothing on in it (or an error page) where there were listings before: those are kept.
+        if (new FileInfo(tmp).Length < 64 || !HasListings(tmp) && HasListings(keep ?? dest)) { File.Delete(tmp); throw new InvalidOperationException("the guide was empty"); }
         File.Move(tmp, dest, true);
     }
 
@@ -211,7 +233,7 @@ public static class EpgService
                 for (int i = 0; i < urls.Count; i++)
                 {
                     var part = dest + ".src" + i;
-                    try { await DownloadCoreAsync(urls[i], part, ct); parts.Add(part); partOf.Add(i); }
+                    try { await DownloadCoreAsync(urls[i], part, ct, dest); parts.Add(part); partOf.Add(i); }
                     catch (Exception ex) when (!ct.IsCancellationRequested)
                     {
                         Log.Error(ex); first ??= ex;
@@ -963,13 +985,14 @@ public static class EpgService
     }
 
     /// <summary>XMLTV time: "20261015200000 +0100".</summary>
-    static DateTime? ParseTime(string s, int shiftMinutes)
+    internal static DateTime? ParseTime(string s, int shiftMinutes)
     {
-        if (string.IsNullOrEmpty(s) || s.Length < 14) return null;
-        if (!DateTime.TryParseExact(s.AsSpan(0, 14), "yyyyMMddHHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
+        if (string.IsNullOrEmpty(s) || s.Length < 12) return null;
+        int digits = s.Length >= 14 && char.IsAsciiDigit(s[12]) ? 14 : 12; // (some guides leave the seconds off)
+        if (!DateTime.TryParseExact(s.AsSpan(0, digits), digits == 14 ? "yyyyMMddHHmmss" : "yyyyMMddHHmm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
             return null;
         var offset = TimeSpan.Zero;
-        var rest = s.Substring(14).Trim().Replace(":", "");
+        var rest = s.Substring(digits).Trim().Replace(":", "");
         if (rest.Length >= 5 && (rest[0] == '+' || rest[0] == '-') &&
             int.TryParse(rest.AsSpan(1, 2), out var hh) && int.TryParse(rest.AsSpan(3, 2), out var mm))
         {

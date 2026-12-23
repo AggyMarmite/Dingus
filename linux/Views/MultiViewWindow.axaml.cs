@@ -35,6 +35,8 @@ public partial class MultiViewWindow : Window
         public Control Info, AddPrompt;
         public TextBlock SoundIcon;
         public bool Failed;
+        public int Tries;              // goes at a stream that dropped since it last played properly
+        public DateTime PlayingSince;
     }
 
     readonly LibVLC _vlc;
@@ -197,7 +199,7 @@ public partial class MultiViewWindow : Window
         t.Frame = new Border { BorderThickness = new Thickness(2), BorderBrush = IdleBrush, Background = Brushes.Black, Child = t.View };
 
         // Playback events → tile status, and fall back to another version of a merged channel on failure.
-        t.Player.Playing += (_, _) => Dispatcher.UIThread.Post(() => t.Status.IsVisible = false);
+        t.Player.Playing += (_, _) => Dispatcher.UIThread.Post(() => { t.Status.IsVisible = false; t.PlayingSince = DateTime.UtcNow; });
         t.Player.EncounteredError += (_, _) => Dispatcher.UIThread.Post(() => OnTileFailed(t));
         t.Player.EndReached += (_, _) => Dispatcher.UIThread.Post(() => OnTileFailed(t));
         return t;
@@ -218,6 +220,8 @@ public partial class MultiViewWindow : Window
     {
         t.Row = row;
         t.Failed = false;
+        t.Tries = 0;
+        t.PlayingSince = default;
         // Smaller tiles don't need 4K: cap quality to save connections' bandwidth, memory and battery.
         int cap = Math.Min(ChannelMerger.CurrentMaxRank(), _layout >= 6 ? 2 : 3);
         t.Variants = ChannelMerger.Order(row.Variants, cap);
@@ -283,7 +287,6 @@ public partial class MultiViewWindow : Window
         ShowStatus(t, "Tuning…");
         var cache = Math.Clamp(SettingsStore.Current.NetworkCachingMs, 300, 10000);
         var player = t.Player;
-        bool mute = t != _focused;
         int vol = SettingsStore.Current.Volume;
         Task.Run(() =>
         {
@@ -291,7 +294,7 @@ public partial class MultiViewWindow : Window
             {
                 using var media = new Media(_vlc, uri, $":network-caching={cache}", $":live-caching={cache}", ":adaptive-maxbuffer=8000");
                 player.Play(media);
-                player.Mute = mute;
+                player.Mute = t != _focused; // (as it is now: you may have picked another screen while this one started)
                 player.Volume = vol;
             }
             catch (Exception ex) { Log.Error(ex); }
@@ -300,7 +303,20 @@ public partial class MultiViewWindow : Window
 
     void OnTileFailed(Tile t)
     {
-        if (_closing || t.Row == null || _held) return;
+        if (_closing || t.Row == null || _held || t.Failed) return;
+        // It had been playing: most likely the connection dropped, so it's tried again a few times (from its next
+        // version, if it has several). Not with more screens than your plan allows: they'd keep cutting each other off.
+        bool played = t.PlayingSince != default;
+        if (played && DateTime.UtcNow - t.PlayingSince > TimeSpan.FromSeconds(30)) t.Tries = 0;
+        t.PlayingSince = default;
+        int allowed = DataService.Instance.Catalog.Account?.MaxConnections ?? 0;
+        if ((played || t.Tries > 0) && t.Tries < 5 && (allowed == 0 || _tiles.Count(x => x.Row != null) <= allowed))
+        {
+            t.Tries++;
+            if (t.Variants.Count > 1) t.VariantIdx = (t.VariantIdx + 1) % t.Variants.Count;
+            _ = TryAgain(t, t.Row);
+            return;
+        }
         if (t.VariantIdx + 1 < t.Variants.Count)
         {
             t.VariantIdx++;
@@ -314,6 +330,14 @@ public partial class MultiViewWindow : Window
             ? $"Couldn't play – your plan allows {acc.MaxConnections} stream{(acc.MaxConnections == 1 ? "" : "s")} at once.\nRemove a tile, then click here to retry."
             : "Couldn't play this channel.\nClick to choose another.");
         t.Failed = true; // a click on the tile now opens the channel picker
+    }
+
+    async Task TryAgain(Tile t, GuideRow row)
+    {
+        ShowStatus(t, "Reconnecting…");
+        await Task.Delay(TimeSpan.FromSeconds(Math.Min(2 * t.Tries, 10)));
+        if (_closing || _held || t.Row != row || t.Failed || !_tiles.Contains(t)) return;
+        PlayTile(t);
     }
 
     void ShowStatus(Tile t, string text)

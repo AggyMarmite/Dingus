@@ -79,7 +79,11 @@ public sealed class TimeshiftSession : IDisposable
     public static TimeshiftSession TryStart(string url, int minutes, TimeSpan wait)
     {
         long free = long.MaxValue;
+#if LINUX
+        try { free = new DriveInfo(AppPaths.Root).AvailableFreeSpace; } catch { } // (the drive it's really on: home is often its own)
+#else
         try { free = new DriveInfo(Path.GetPathRoot(AppPaths.Root)!).AvailableFreeSpace; } catch { }
+#endif
         // Never use more than 8 GB, or a quarter of the free space.
         long max = Math.Min(8L << 30, free / 4);
         if (max < 256L << 20) return null; // nearly full disk – just play directly

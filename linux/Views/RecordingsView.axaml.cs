@@ -86,13 +86,12 @@ public partial class RecordingsView : UserControl, IPage
     void Build()
     {
         var now = DateTime.Now;
-        var activeId = DataService.Instance.Active?.Id;
-        var all = RecordingService.All.Where(r => r.PlaylistId == activeId || r.IsFinished || r.Status is RecordingStatus.Failed or RecordingStatus.Missed).ToList();
+        var all = RecordingService.All.ToList(); // (every playlist's: ones from another still record, and can be cancelled here)
 
         var recordingNow = all.Where(r => r.IsActive).Select(r => new ScheduleItem
         {
             Recording = r, Title = r.Title, Glyph = Icons.Record, BadgeBrush = RecBrush, ActionText = "Stop",
-            Line2 = $"{r.ChannelName}  ·  until {r.RecordUntil:HH:mm}  ·  {Size(r.Bytes)} so far",
+            Line2 = $"{r.ChannelName}{RecordingService.From(r)}  ·  until {r.RecordUntil:HH:mm}  ·  {Size(r.Bytes)} so far",
             Line3 = RecordingService.Folder, Line3Brush = Muted,
         }).ToList();
         NowList.ItemsSource = recordingNow;
@@ -106,8 +105,8 @@ public partial class RecordingsView : UserControl, IPage
             upcoming.Add(new ScheduleItem
             {
                 Recording = r, Title = r.Title, Glyph = Icons.Record, BadgeBrush = RecBrush, ActionText = "Cancel", Sort = r.Start,
-                Line2 = $"Record  ·  {When(r.Start)} – {r.End:HH:mm}  ·  {r.ChannelName}",
-                Line3 = max > 0 && need > max ? $"At this time you'd need {need} streams (recordings + watching) – your plan allows {max}." : null,
+                Line2 = $"Record  ·  {When(r.Start)} – {r.End:HH:mm}  ·  {r.ChannelName}{RecordingService.From(r)}",
+                Line3 = max > 0 && need > max && RecordingService.From(r) == "" ? $"At this time you'd need {need} streams (recordings + watching) – your plan allows {max}." : null,
                 Line3Brush = WarnBrush,
             });
         }

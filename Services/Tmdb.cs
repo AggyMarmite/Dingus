@@ -105,7 +105,19 @@ public static class Tmdb
     static readonly Store Logos = new("logos.json", None), Backdrops = new("backdrops.json", None), Ids = new("ids.json", None),
         Rating = new("ratings.json", v => ParseRatings(v) is not { Votes: >= 50 });
 
-    static string KeyFor(bool tv, string id) => (tv ? "tv:" : "movie:") + id;
+    /// <summary>
+    /// What a title's answers are kept under: its number in its playlist – so with several playlists, each one's own (two
+    /// providers' film 1234 are different films, and showed each other's logos and ratings). With just the one, as before.
+    /// </summary>
+    static string KeyFor(bool tv, string id) => (tv ? "tv:" : "movie:") + Owner() + id;
+
+    static string Owner()
+    {
+        var s = SettingsStore.Current;
+        var active = DataService.Instance.Active?.Id ?? "";
+        if (s.TitlesPlaylist == null && s.Playlists.Count > 0) s.TitlesPlaylist = s.Playlists.Count == 1 ? s.Playlists[0].Id : "-";
+        return active == s.TitlesPlaylist ? "" : active + "/";
+    }
 
     // ------------------------------------------------------------------ requests
 
