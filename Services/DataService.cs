@@ -480,6 +480,14 @@ public sealed class DataService
         return true;
     }
 
+    /// <summary>Whether the playlist's server can be reached (moving to a backup when only that one can).</summary>
+    public async Task<bool> ServerAnswersAsync()
+    {
+        var p = Active;
+        if (p == null) return true;
+        return await Failover.AnswersAsync(p, _cts.Token) || await TryBackupAsync();
+    }
+
     /// <summary>A saved stream address, with the server swapped for the one in use.</summary>
     public string UseActiveServer(string url) => Failover.Rewrite(Active, url);
 

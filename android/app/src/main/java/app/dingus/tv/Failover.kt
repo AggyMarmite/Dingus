@@ -66,6 +66,7 @@ object Failover {
         if (e is java.net.UnknownHostException || e is java.net.SocketTimeoutException || e is java.net.ConnectException ||
             e is java.net.NoRouteToHostException || e is javax.net.ssl.SSLException || e is java.net.SocketException || e is java.io.EOFException) return true
         val m = e.message ?: return false
+        if (e is IOException && m.contains("unexpected end of stream")) return true // (it hung up without answering)
         // (403 – "refused the login (403)": what a provider answers a VPN location it blocks; a wrong password is
         // answered differently, "wasn't accepted". As good as down from here.)
         return e is IOException && Regex("""answered (5\d\d|404)|refused the login \(403\)""").containsMatchIn(m)
@@ -90,6 +91,9 @@ object Failover {
             else -> if (m.contains("refused the login")) m.substringAfter("The server ").ifEmpty { m } else Net.friendly(e).replaceFirstChar { it.lowercase() }
         }
     }
+
+    /** Whether the playlist's server can be reached (moving to a backup when only that one can). Call off the main thread. */
+    fun anyoneThere(): Boolean { val p = Store.playlist ?: return true; return reachable(p, active(p)) || recover() }
 
     /** A quick "is anyone there?": any answer counts, even a refused login (that's the login's problem, not the server's). */
     private fun reachable(p: Playlist, address: String): Boolean = answers(p, address, PATIENCE_MS)

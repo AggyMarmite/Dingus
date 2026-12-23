@@ -43,11 +43,15 @@ public static class ReviewChecks
             await Check("reminders for a team you stop following", () => Task.FromResult(Unfollow()));
             await Check("VPN dropping", Vpn.SelfTestAsync);
             await Check("the VPN key's file", () => Task.FromResult(PrivateFile(dir)));
+            await Check("moving a category past hidden ones", () => Task.FromResult(Order()));
+            await Check("logins in a backup", () => Task.FromResult(BackupLinks()));
             using var web = new Web();
             await Check("refresh with a part missing", () => Lists(web));
             await Check("download that goes silent", () => Silent(web));
             await Check("recording an HLS channel", () => Hls(web, dir));
             await Check("recording a channel that hangs up", () => HangsUp(web, dir));
+            await Check("recording through a long drop", () => LongDrop(web, dir));
+            await Check("a download the provider refuses at first", () => Refused(web, dir));
             await Check("guide source that's down", () => Guides(web, dir));
         }
         finally { try { Directory.Delete(dir, true); } catch { } }
@@ -319,6 +323,76 @@ public static class ReviewChecks
         return web.HangUps is >= 1 and <= 6 ? null : $"the provider was asked {web.HangUps} times in 6 seconds";
     }
 
+    static string Order()
+    {
+        string M(string old, string id, int delta) => CategoryOrder.Moved(old?.Split(' '), "a h1 b h2 c".Split(' '), new[] { "a", "b", "c" }, id, delta) is { } l ? string.Join(" ", l) : null;
+        foreach (var (got, want) in new[]
+                 {
+                     (M(null, "a", 1), "h1 b a h2 c"), (M(null, "c", -1), "a h1 c b h2"), (M(null, "c", CategoryOrder.Top), "c a h1 b h2"), (M(null, "a", CategoryOrder.Bottom), "h1 b h2 c a"),
+                     (M(null, "a", -1), null), (M(null, "x", 1), null),
+                 })
+            if (got != want) return $"“{got}”, not “{want}”";
+        return null;
+    }
+
+    static string BackupLinks()
+    {
+        const string link = "http://tv.example:80/get.php?username=me&password=secret", path = "https://tv.example/playlist/me/secret/m3u", guide = "http://tv.example/xmltv.php?username=me&password=secret", open = "https://guides.example/uk.xml.gz";
+        foreach (var (u, whole) in new[] { (link, true), (path, true), (guide, false) })
+        {
+            var kept = Backup.WithoutLogin(u, whole);
+            if (kept.Contains("secret") || kept.Contains("=me") || kept.Contains("/me")) return "a login was left in: " + kept;
+            if (Backup.WithLogin(kept, new[] { open, u }, whole) != u) return "restoring on the same PC lost the link: " + kept;
+            if (Backup.WithLogin(kept, new[] { open }, whole) != kept) return "another link was put in its place";
+        }
+        foreach (var u in new[] { open, "@provider", @"C:\tv\guide.xml", "/home/me/guide.xml", "" })
+            if (Backup.WithoutLogin(u, wholeLink: false) != u) return "a link with no login was changed: " + u;
+        return Backup.WithoutLogin("/home/me/list.m3u", wholeLink: true) == "/home/me/list.m3u" ? null : "a file on this PC was changed";
+    }
+
+    static async Task<string> LongDrop(Web web, string dir)
+    {
+        RecordingService.RetryScale = 0.02;
+        try
+        {
+            string told = null; int asked = 0;
+            var r = Rec(dir, "drop", 6);
+            web.Refuse = 12; // (more tries than it used to make)
+            await RecordingService.RecordAsync(r, web.Base + "/flaky.ts", CancellationToken.None, () => { asked++; return Task.FromResult<string>(null); }, why => told = why);
+            if (r.Bytes == 0) return "it gave up before the channel was back";
+            if (told == null || asked == 0) return "it didn't say it was having trouble, or look for a backup server";
+            if (new FileInfo(r.FilePath).Length != r.Bytes) return "the file isn't as long as it should be";
+            r = Rec(dir, "dead", 2);
+            web.Refuse = int.MaxValue;
+            try { await RecordingService.RecordAsync(r, web.Base + "/flaky.ts", CancellationToken.None); return "a channel that never came was called recorded"; }
+            catch (IOException) { }
+            if (RecordingService.GapNote(TimeSpan.FromSeconds(30)) != null || RecordingService.GapNote(TimeSpan.FromMinutes(4))?.Contains("4 min") != true) return "a gap isn't described properly";
+            return null;
+        }
+        finally { RecordingService.RetryScale = 1; web.Refuse = 0; }
+    }
+
+    static async Task<string> Refused(Web web, string dir)
+    {
+        var old = SettingsStore.Current.DownloadsFolder;
+        DownloadService.RetryScale = 0.01;
+        Download d = null;
+        try
+        {
+            SettingsStore.Current.DownloadsFolder = Path.Combine(dir, "refused");
+            web.Refuse = 3;
+            d = DownloadService.Add(new VodItem { Kind = "movie", Title = "Refused At First", Url = web.Base + "/flaky.ts", ResumeKey = "m:selftest-refused", ItemId = "r", Ext = "ts" }, "selftest-playlist");
+            for (int i = 0; i < 100 && d.Status is not (DownloadStatus.Done or DownloadStatus.Failed); i++) await Task.Delay(200);
+            return d.Status == DownloadStatus.Done ? null : $"{d.Status}: {d.Error ?? d.WaitReason}";
+        }
+        finally
+        {
+            DownloadService.RetryScale = 1; web.Refuse = 0;
+            if (d != null) DownloadService.Remove(d);
+            SettingsStore.Current.DownloadsFolder = old;
+        }
+    }
+
     static async Task<string> Guides(Web web, string dir)
     {
         var dest = Path.Combine(dir, "epg.xml");
@@ -347,7 +421,7 @@ public static class ReviewChecks
         public string Base { get; }
         public volatile string Films = "[]", GuideDown;
         public volatile int GuideRound = 1;
-        public int HangUps;
+        public int HangUps, Refuse;
         DateTime _hls;
         public void StartHls() => _hls = DateTime.UtcNow;
 
@@ -389,6 +463,11 @@ public static class ReviewChecks
                     return;
                 }
                 else if (path == "/hangup.ts") { Interlocked.Increment(ref HangUps); body = Array.Empty<byte>(); }
+                else if (path == "/flaky.ts")
+                {
+                    if (Refuse > 0) { if (Refuse < int.MaxValue) Interlocked.Decrement(ref Refuse); c.Response.StatusCode = 403; c.Response.Close(); return; }
+                    body = Piece(1);
+                }
                 else if (path is "/live/list.m3u8" or "/live/unlabelled")
                     // The channel's address leads to its best quality.
                     body = Encoding.UTF8.GetBytes("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=100,CODECS=\"a,b\"\nlow/none.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=900\nhigh/list.m3u8\n");

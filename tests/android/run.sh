@@ -50,7 +50,7 @@ sleep 3; shot 01-guide
 # Things that only go wrong with particular names, lists or releases, checked inside the app.
 adb shell am start -n $PKG/.MainActivity --es dingus_test_checks http://10.0.2.2:8000
 check "selfcheck done" 30 "the quick checks ran"
-for c in "titles" "specials last" "moving a category" "channel ids in an M3U link" "\+1 channels" "numbered \+ channels" "showing a merged channel again" "an update in an earlier release"; do check "selfcheck ok $c" 2 "quick check: ${c//\\/}"; done
+for c in "titles" "specials last" "moving a category" "channel ids in an M3U link" "\+1 channels" "numbered \+ channels" "showing a merged channel again" "the move code" "an update in an earlier release"; do check "selfcheck ok $c" 2 "quick check: ${c//\\/}"; done
 adb logcat -d -s DINGUS-TEST:I | grep "selfcheck WRONG" | sed 's/^/::notice title=selfcheck::/'
 if adb logcat -d -s DINGUS-TEST:I | grep -q "preview "; then
   echo "FAIL nothing plays until you choose a channel" >> "$OUT/result.txt"; fail=1
@@ -190,6 +190,13 @@ check "test-refresh failed channels 3 categories 2" 40 "an empty channel list do
 curl -s "http://localhost:8000/control?empty=0" >/dev/null; fresh
 adb shell am start -n $PKG/.MainActivity --ez dingus_test_refresh true
 check "test-refresh worked channels 3 categories 2" 40 "the next update works as usual"
+# The provider can't be reached for a while (longer than the few quick tries): the channel comes back by itself.
+curl -s "http://localhost:8000/control?down=1" >/dev/null; fresh
+check "waiting-for-connection" 150 "a channel waits while the provider can't be reached"
+sleep 12; shot 08aa-waiting-connection
+curl -s "http://localhost:8000/control?down=0" >/dev/null; fresh
+check "connection-back after [1-9]" 40 "it notices when it's back"
+check "(preview|playing) Test" 40 "and the channel starts again by itself"
 sleep 3
 fresh
 key KEYCODE_DPAD_LEFT 2

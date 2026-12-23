@@ -53,6 +53,7 @@ public partial class MainWindow : Window
     DateTime _lastProgressUtc, _lastReconnectUtc, _lastSaveUtc;
     int _lastShown, _lastLost, _reconnects;
     bool _slotWaited;          // already waited for a free connection for this stream
+    bool _waitingForServer;    // the internet or the provider has dropped: waiting for it to come back
     bool _waitingForSlot;      // waiting for the provider to free a connection right now
     DateTime _netChangedUtc;   // when the network last changed (VPN switch etc.)
     bool _triedBackup, _backupBusy; // the playlist's backup server has been tried for this stream / is being tried now
@@ -2221,6 +2222,43 @@ public partial class MainWindow : Window
     /// or network switch and hasn't timed out at their end yet – wait for it to be freed, then start the channel.
     /// Returns false when that isn't the problem (or it never frees up), so the caller gives up as usual.
     /// </summary>
+    /// <summary>Waits while the playlist's server can't be reached, for up to an hour. False when it can be (so that's not what's wrong).</summary>
+    async Task<bool> WaitForServer(string url)
+    {
+        _reconnecting = _waitingForServer = true;
+        try
+        {
+            SetBuffering("Checking your connection…");
+            if (await ServerAnswers()) return _currentUrl != url;
+            if (_currentUrl != url) return true;
+            _svc.Stop();
+            Log.Info("The provider can't be reached: waiting for it");
+            SetBuffering("Your provider can't be reached. This carries on by itself when the connection's back.");
+            var until = DateTime.UtcNow.AddHours(1);
+            for (int n = 0; ; n++)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(n < 30 ? 5 : 20));
+                if (_currentUrl != url || _waitingForVpn) return true;
+                if (DateTime.UtcNow > until) return false;
+                if (_streamClosed || !await ServerAnswers()) continue; // (minimised: not until you're back)
+                if (_currentUrl != url || _waitingForVpn) return true;
+                if (!_streamClosed) break;
+            }
+            _currentUrl = DataService.Instance.UseActiveServer(url); // (it may be a backup that answered)
+            _reconnects = 0;
+            _reconnecting = _slotWaited = _triedBackup = false;
+            Dispatcher.InvokeAsync(Reconnect); // once the wait has finished
+            return true;
+        }
+        finally { _waitingForServer = false; }
+    }
+
+    static async Task<bool> ServerAnswers()
+    {
+        try { return await DataService.Instance.ServerAnswersAsync(); }
+        catch (OperationCanceledException) { return false; } // (the playlist's being changed)
+    }
+
     async Task<bool> WaitForFreeConnection(string url)
     {
         _reconnecting = true;
@@ -2260,7 +2298,7 @@ public partial class MainWindow : Window
     {
         if (!CanSwitchSource) { Reconnect(); return; }
         var url = _currentUrl;
-        if (url == null || _svc == null || _backupBusy || _waitingForSlot || _waitingForVpn) return;
+        if (url == null || _svc == null || _backupBusy || _waitingForSlot || _waitingForServer || _waitingForVpn) return;
         if (HoldForVpn(url)) return;
         // Signs in again first: after a network or VPN change the provider often refuses streams until it has.
         _backupBusy = _reconnecting = true;
@@ -2275,7 +2313,7 @@ public partial class MainWindow : Window
     async void Reconnect()
     {
         var url = _currentUrl;
-        if (url == null || _svc == null || _backupBusy || _waitingForSlot || _waitingForVpn) return;
+        if (url == null || _svc == null || _backupBusy || _waitingForSlot || _waitingForServer || _waitingForVpn) return;
         if (HoldForVpn(url)) return; // (kill switch: it isn't the source's fault – carries on by itself once the VPN's connected)
 
         // Merged channel: move on to the next version straight away instead of hammering this one.
@@ -2310,6 +2348,8 @@ public partial class MainWindow : Window
 
         if (_reconnects >= MaxReconnects)
         {
+            // Nobody there at all (the broadband's dropped, say): carries on by itself once there is, instead of giving up.
+            if (!url.StartsWith("file:") && !SettingsStore.Current.VpnOn && await WaitForServer(url)) return;
             // Every connection in use (often one cut off by a VPN switch that the provider hasn't let go of yet): wait for it.
             if (_nowLive && !_slotWaited && !url.StartsWith("file:"))
             {

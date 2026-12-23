@@ -34,6 +34,10 @@ public class Recording
     /// <summary>The file's timeline has been checked (and repaired if it jumped). Recordings made since 0.9.2 are fixed as they record.</summary>
     public bool TimelineChecked { get; set; }
 
+    /// <summary>When something last arrived, and how long nothing did while it was meant to be recording.</summary>
+    [JsonIgnore] public DateTime LastDataUtc { get; set; }
+    [JsonIgnore] public TimeSpan Lost { get; set; }
+
     [JsonIgnore] public DateTime RecordFrom => Start.AddMinutes(-PadBefore);
     [JsonIgnore] public DateTime RecordUntil => End.AddMinutes(PadAfter);
     [JsonIgnore] public bool IsActive => Status == RecordingStatus.Recording;
@@ -158,6 +162,25 @@ public static class RecordingService
         Changed?.Invoke();
     }
 
+    /// <summary>The recordings still to come, for a backup.</summary>
+    internal static string ScheduledJson() => JsonSerializer.Serialize(All.Where(r => r.IsUpcoming).ToList(), Opts);
+
+    /// <summary>From a backup: the ones still to come that aren't here already (what's been recorded here stays as it is).</summary>
+    internal static int AddScheduled(string json)
+    {
+        int n = 0;
+        foreach (var r in JsonSerializer.Deserialize<List<Recording>>(json, Opts) ?? new())
+            lock (_items)
+            {
+                if (r == null || !r.IsUpcoming || r.RecordUntil <= DateTime.Now) continue;
+                if (_items.Any(x => x.Id == r.Id || x.PlaylistId == r.PlaylistId && x.ChannelId == r.ChannelId && x.Start == r.Start && (x.IsUpcoming || x.IsActive))) continue;
+                _items.Add(r);
+                n++;
+            }
+        if (n > 0) { Save(); Changed?.Invoke(); }
+        return n;
+    }
+
     /// <summary>Removes a finished recording from the list, and its file if asked.</summary>
     public static void Delete(Recording r, bool deleteFile)
     {
@@ -199,13 +222,21 @@ public static class RecordingService
     {
         var now = DateTime.Now;
         var activeId = DataService.Instance.Active?.Id;
-        List<Recording> due, missed;
+        List<Recording> due, missed, elsewhere;
         lock (_items)
         {
-            due = _items.Where(r => r.IsUpcoming && r.RecordFrom <= now && r.RecordUntil > now && r.PlaylistId == activeId).ToList();
+            due = _items.Where(r => r.IsUpcoming && r.RecordFrom <= now && r.RecordUntil > now && (r.PlaylistId == activeId || OtherXtream(r) != null)).ToList();
+            // An M3U playlist that isn't the one in use: its channels aren't known just now, so it says so while there's time to switch.
+            elsewhere = _items.Where(r => r.IsUpcoming && r.RecordFrom <= now && r.RecordUntil > now && r.PlaylistId != activeId && OtherXtream(r) == null && r.Error == null).ToList();
             missed = _items.Where(r => r.IsUpcoming && r.RecordUntil <= now).ToList();
         }
         foreach (var r in missed) { r.Status = RecordingStatus.Missed; r.Error ??= "Dingus wasn't open at the time."; }
+        foreach (var r in elsewhere)
+        {
+            var name = SettingsStore.Current.Playlists.FirstOrDefault(p => p.Id == r.PlaylistId)?.Name;
+            r.Error = name == null ? "Its playlist isn't in Dingus any more." : $"A different playlist was in use – it's on {name}.";
+            if (name != null) MainWindow.Instance?.ShowToast($"{r.Title} can't record: it's on your playlist {name}. Switch to it and it starts.");
+        }
         foreach (var r in due) Begin(r);
         if (missed.Count > 0) { Save(); Changed?.Invoke(); }
         KeepAwake.SetRecording(ActiveCount > 0);
@@ -213,14 +244,25 @@ public static class RecordingService
 
     // ------------------------------------------------------------------ recording
 
+    /// <summary>The playlist of a recording that isn't on the one in use, when it can be recorded from there all the same (a login's
+    /// channels are addressed by their number, so its list isn't needed).</summary>
+    static PlaylistConfig OtherXtream(Recording r)
+    {
+        var s = SettingsStore.Current;
+        return r.PlaylistId == DataService.Instance.Active?.Id ? null
+            : s.Playlists.FirstOrDefault(p => p.Id == r.PlaylistId && p.Type == PlaylistType.Xtream && !string.IsNullOrWhiteSpace(r.ChannelId));
+    }
+
     static void Begin(Recording r)
     {
         var ds = DataService.Instance;
+        var other = OtherXtream(r);
         // Dingus has only just opened (or the playlist's being swapped): stays scheduled, and starts as soon as the
         // channels are in – it's looked at again every few seconds.
-        if (!ds.CatalogReady) { r.Error = "Your playlist didn't load in time."; return; }
-        var ch = ds.Catalog.Channels.FirstOrDefault(c => c.Id == r.ChannelId);
-        var url = ch == null ? null : ds.StreamUrl(ch);
+        if (other == null && !ds.CatalogReady) { r.Error = "Your playlist didn't load in time."; return; }
+        var ch = other != null ? new Channel { Id = r.ChannelId } : ds.Catalog.Channels.FirstOrDefault(c => c.Id == r.ChannelId);
+        var url = ch == null ? null : other != null ? new XtreamClient(other).LiveUrl(ch, SettingsStore.Current.PreferHls) : ds.StreamUrl(ch);
+        var playlist = other ?? ds.Active;
         if (url == null)
         {
             r.Status = RecordingStatus.Failed;
@@ -256,14 +298,31 @@ public static class RecordingService
         _ = Task.Run(async () =>
         {
             string error = null;
-            try { await RecordAsync(r, url, cts.Token); }
+            try
+            {
+                await RecordAsync(r, url, cts.Token,
+                    async () => await Failover.AnsweringAsync(playlist, url, cts.Token),
+                    why => dispatcher.InvokeAsync(() => MainWindow.Instance?.ShowToast($"{r.Title} isn't recording yet: {why} It keeps trying.")));
+            }
             catch (Exception ex) { error = ex.Message; Log.Error(ex); }
             await dispatcher.InvokeAsync(() => Finish(r, error, cts.IsCancellationRequested));
         });
     }
 
-    internal static async Task RecordAsync(Recording r, string url, CancellationToken stop)
+    /// <summary>(The self-test tries again sooner.)</summary>
+    internal static double RetryScale = 1;
+
+    /// <summary>
+    /// Records until its time's up. A connection that drops, however long for, is tried again until then: a router
+    /// restarting mustn't cost you the rest of the match.
+    /// </summary>
+    /// <param name="answering">Asked after a few failures: the address to use, on a backup server if that's the one answering.</param>
+    /// <param name="trouble">Told once if nothing at all has been recorded after several tries.</param>
+    internal static async Task RecordAsync(Recording r, string url, CancellationToken stop, Func<Task<string>> answering = null, Action<string> trouble = null)
     {
+        Exception last = null;
+        r.LastDataUtc = DateTime.UtcNow;
+        r.Lost = TimeSpan.Zero;
         var buf = new byte[256 * 1024];
         int failures = 0;
         bool hls = false, sawVpn = false;
@@ -354,14 +413,21 @@ public static class RecordingService
             catch (OperationCanceledException) when (stop.IsCancellationRequested || DateTime.Now >= r.RecordUntil) { break; }
             catch (CannotRecordException) { throw; }
             catch (Exception ex) when (Vpn.HoldStreams) { Log.Info("Recording: waiting for the VPN (" + ex.Message + ")"); }
-            catch (Exception ex) when (++failures <= 6)
+            catch (Exception ex)
             {
-                Log.Error(ex); // dropped: reconnect and carry on (a few seconds may be missing)
+                failures++;
+                last = ex;
+                if (failures <= 6) Log.Error(ex); else Log.Info($"Recording {r.Title}: {ex.Message} (try {failures})");
+                if (failures == 6 && r.Bytes == 0) trouble?.Invoke(Http.Friendly(ex) + ".");
+                if (failures % 4 == 0 && answering != null)
+                    try { url = await answering() ?? url; } catch (Exception e2) { Log.Info("Recording: " + e2.Message); }
             }
             if (!stop.IsCancellationRequested && DateTime.Now < r.RecordUntil)
-                try { await Task.Delay(TimeSpan.FromSeconds(Math.Clamp(2 * failures, 0.5, 10)), stop); } catch { break; }
+                try { await Task.Delay(TimeSpan.FromSeconds(Math.Clamp(2 * failures, 0.5, failures > 30 ? 30 : 10) * RetryScale), stop); } catch { break; }
         }
         await file.FlushAsync();
+        CountLost(r); // (nothing for the last part, say)
+        if (r.Bytes == 0 && last != null && !sawVpn && !stop.IsCancellationRequested) throw last;
         if (sawVpn && r.Bytes == 0 && !stop.IsCancellationRequested) throw new CannotRecordException("the VPN wasn't connected, and streams are set to stop without it.");
         if (timeline.Jumps > 0) Log.Info($"Recording {r.Title}: smoothed {timeline.Jumps} jump(s) in the stream's timeline");
     }
@@ -384,9 +450,22 @@ public static class RecordingService
     static async Task Write(FileStream file, Recording r, byte[] buf, int offset, int count)
     {
         if (count <= 0) return;
-        await file.WriteAsync(buf.AsMemory(offset, count), CancellationToken.None);
+        try { await file.WriteAsync(buf.AsMemory(offset, count), CancellationToken.None); }
+        catch (Exception ex) { throw new CannotRecordException("it couldn't be saved (" + ex.Message.TrimEnd('.') + ")."); } // (the disk's full or gone: asking the provider again won't help)
         r.Bytes += count;
+        CountLost(r);
     }
+
+    static void CountLost(Recording r)
+    {
+        var now = DateTime.UtcNow;
+        if (now - r.LastDataUtc > TimeSpan.FromSeconds(20 * Math.Min(1, RetryScale))) r.Lost += now - r.LastDataUtc;
+        r.LastDataUtc = now;
+    }
+
+    /// <summary>What to say about parts that didn't arrive: null when it's all there (or nearly).</summary>
+    internal static string GapNote(TimeSpan lost) => lost < TimeSpan.FromMinutes(1) ? null
+        : $"about {Math.Round(lost.TotalMinutes):0} min is missing, where the connection had dropped.";
 
     /// <summary>Drops the first <paramref name="from"/> bytes of the buffer (already written or not needed).</summary>
     static void Shift(byte[] buf, ref int have, int from)
@@ -445,12 +524,14 @@ public static class RecordingService
             r.Status = RecordingStatus.Partial;
             r.Error = error ?? r.Error ?? "Stopped early.";
         }
+        else if (GapNote(r.Lost) is { } gap) { r.Status = RecordingStatus.Partial; r.Error = gap; }
         else r.Status = RecordingStatus.Done;
         r.TimelineChecked = true; // smoothed as it recorded
         Save();
         Changed?.Invoke();
         KeepAwake.SetRecording(ActiveCount > 0);
         MainWindow.Instance?.ShowToast(r.Status == RecordingStatus.Done ? $"Recorded: {r.Title}"
+            : r.Status == RecordingStatus.Partial && error == null && !stoppedByYou ? $"Recorded: {r.Title} – {r.Error}"
             : r.Status == RecordingStatus.Partial ? $"Recording of {r.Title} ended early – the part recorded is saved."
             : $"Recording of {r.Title} failed: {r.Error}");
     }

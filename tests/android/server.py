@@ -31,6 +31,7 @@ def playlist():
 
 import json, urllib.parse
 
+DOWN = False   # /control?down=1: nothing's there (a broadband drop, or the provider's server down)
 EMPTY = False  # /control?empty=1: the channel list comes back empty (a provider having a bad moment)
 
 def xtream(q):
@@ -74,11 +75,13 @@ def xtream(q):
 class H(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k): super().__init__(*a, directory=ROOT, **k)
     def do_GET(self):
+        if DOWN and not self.path.startswith("/control"): return self.send_error(502)
         if self.path.startswith("/playlist.m3u"): return self.send(playlist(), "audio/x-mpegurl")
         if self.path.startswith("/guide.xml"): return self.send(guide(), "application/xml")
         u = urllib.parse.urlparse(self.path)
         if u.path == "/control":
-            global EMPTY
+            global EMPTY, DOWN
+            DOWN = "down=1" in u.query
             EMPTY = "empty=1" in u.query
             return self.send(b"ok", "text/plain")
         if u.path == "/player_api.php": return self.send(json.dumps(xtream(urllib.parse.parse_qs(u.query))).encode(), "application/json")
@@ -111,6 +114,7 @@ class H(http.server.SimpleHTTPRequestHandler):
                     while True:
                         chunk = f.read(188 * 350)
                         if not chunk: break
+                        if DOWN: return
                         self.wfile.write(chunk); sent += len(chunk)
                         ahead = sent / rate - (time.time() - start)
                         if ahead > 1.5: time.sleep(ahead - 1.0)

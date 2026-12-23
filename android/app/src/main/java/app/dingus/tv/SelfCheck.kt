@@ -5,7 +5,7 @@ import kotlinx.coroutines.launch
 
 /** (Self-test only: quick checks of things that only go wrong with particular names, lists or releases.) */
 internal object SelfCheck {
-    fun run(server: String) { Background.scope.launch(Dispatchers.IO) {
+    fun run(ctx: android.content.Context, server: String) { Background.scope.launch(Dispatchers.IO) {
         fun check(what: String, wrong: () -> String?) {
             val w = try { wrong() } catch (e: Throwable) { e.toString() }
             Ui.test(if (w == null) "selfcheck ok $what" else "selfcheck WRONG $what: $w")
@@ -63,6 +63,14 @@ internal object SelfCheck {
                 ChannelEdits.restored(one, "a", v, false).say() to "a:null/null/false",
                 ChannelEdits.restored(all, "a", emptyList(), false).say() to "a:N/null/false",
             ).firstOrNull { it.first != it.second }?.let { "${it.first}, not ${it.second}" }
+        }
+        check("the move code") {
+            val s = Move.Sender(ctx) {}
+            val t0 = System.currentTimeMillis()
+            if (s.codeIs("0000") || s.codeIs(null) || s.codeIs("1") || !s.codeIs(s.code)) return@check "it wasn't checked properly"
+            if (System.currentTimeMillis() - t0 > 1_000) return@check "a mistyped code was slow"
+            s.codeIs("2"); s.codeIs("3")
+            if (System.currentTimeMillis() - t0 < 3_500) "codes can be tried as fast as you like" else if (!s.codeIs(s.code)) "the right one stopped working" else null
         }
         check("an update in an earlier release") {
             val r = Updater.latest("$server/releases/latest")
