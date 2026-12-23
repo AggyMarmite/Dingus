@@ -174,6 +174,28 @@ object ChannelEdits {
         cache = m
     }
 
+    /**
+     * What showing a channel again ([undo]: undoing your changes to it) changes. [versions]: every version of it when
+     * duplicates are merged. Hiding or renaming it in the guide does all of them, so that's undone on all of them too –
+     * but one you hid by itself (others still show) comes back by itself.
+     */
+    internal fun restored(edits: Map<String, Edit>, id: String, versions: List<String>, undo: Boolean): Map<String, Edit?> {
+        val mine = edits[id] ?: return emptyMap()
+        val ids = (versions + id).distinct()
+        val allHidden = ids.all { edits[it]?.hidden == true }
+        val out = HashMap<String, Edit?>()
+        for (v in ids) {
+            val e = edits[v] ?: continue
+            if (v == id) out[v] = if (undo) null else Edit(e.name, e.number, false)
+            else {
+                val name = if (undo && e.name == mine.name) null else e.name
+                val hidden = e.hidden && !allHidden
+                if (name != e.name || hidden != e.hidden) out[v] = Edit(name, e.number, hidden)
+            }
+        }
+        return out
+    }
+
     /** The playlist's channels with your edits applied (hidden ones left out unless [includeHidden]). */
     fun apply(list: List<Channel>, includeHidden: Boolean = false): List<Channel> {
         val edits = all()

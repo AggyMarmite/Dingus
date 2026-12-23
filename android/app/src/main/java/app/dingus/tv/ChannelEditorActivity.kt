@@ -57,15 +57,24 @@ class ChannelEditorActivity : BaseActivity() {
                         save(c, ChannelEdits.Edit(e?.name, n.toIntOrNull(), hidden))
                     }
                     "Hide this channel" -> save(c, ChannelEdits.Edit(e?.name, e?.number, true))
-                    "Show this channel" -> save(c, ChannelEdits.Edit(e?.name, e?.number, false))
-                    "Undo my changes" -> save(c, null)
+                    "Show this channel" -> restore(c, undo = false)
+                    "Undo my changes" -> restore(c, undo = true)
                 }
             }
             .show()
     }
 
+    private fun restore(c: Channel, undo: Boolean) {
+        ChannelEdits.restored(ChannelEdits.all(), c.id, Repo.versionIds(c), undo).forEach { (id, e) -> ChannelEdits.set(id, e) }
+        edited()
+    }
+
     private fun save(c: Channel, e: ChannelEdits.Edit?) {
         ChannelEdits.set(c.id, e)
+        edited()
+    }
+
+    private fun edited() {
         changed = true
         Repo.reapply()
         show(current)

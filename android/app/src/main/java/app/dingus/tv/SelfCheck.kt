@@ -44,6 +44,26 @@ internal object SelfCheck {
             val main = p.programmes[p.keysByChannelId["1"]]?.firstOrNull(); val later = p.programmes[p.keysByChannelId["2"]]?.firstOrNull()
             if (main?.start != s || later?.start != s + 3_600_000) "listings: ${main?.start} ${later?.start} from $s" else null
         }
+        check("numbered + channels") {
+            val t = java.text.SimpleDateFormat("yyyyMMddHHmmss Z", java.util.Locale.US); val s = System.currentTimeMillis()
+            val xml = "<tv><channel id=\"s\"><display-name>Sports+</display-name></channel><programme channel=\"s\" start=\"${t.format(java.util.Date(s))}\" stop=\"${t.format(java.util.Date(s + 3_600_000))}\"><title>Show</title></programme></tv>"
+            val names = listOf("Sports+", "Sports+ 1", "UK: Sports+ 2 HD", "Sports+ +1")
+            val p = Guide.parse(xml.byteInputStream(), names.mapIndexed { i, n -> Channel("$i", n, i, "", null, null, "") })
+            p.keysByChannelId.keys.sorted().takeIf { it != listOf("0", "3") }?.let { "with listings: $it" }
+        }
+        check("showing a merged channel again") {
+            fun e(name: String?, number: Int?, hidden: Boolean) = ChannelEdits.Edit(name, number, hidden)
+            fun Map<String, ChannelEdits.Edit?>.say() = toSortedMap().map { (k, v) -> "$k:${v?.name}/${v?.number}/${v?.hidden}" }.joinToString(" ")
+            val v = listOf("a", "b", "c")
+            val all = mapOf("a" to e("N", null, true), "b" to e("N", 7, true), "c" to e("Own", null, true))
+            val one = mapOf("a" to e(null, null, true), "b" to e(null, null, true))
+            listOf(
+                ChannelEdits.restored(all, "a", v, false).say() to "a:N/null/false b:N/7/false c:Own/null/false",
+                ChannelEdits.restored(all, "a", v, true).say() to "a:null/null/null b:null/7/false c:Own/null/false",
+                ChannelEdits.restored(one, "a", v, false).say() to "a:null/null/false",
+                ChannelEdits.restored(all, "a", emptyList(), false).say() to "a:N/null/false",
+            ).firstOrNull { it.first != it.second }?.let { "${it.first}, not ${it.second}" }
+        }
         check("an update in an earlier release") {
             val r = Updater.latest("$server/releases/latest")
             if (r?.version != "98.0.0" || !r.apk.endsWith(".apk")) "found ${r?.version} ${r?.apk}" else null

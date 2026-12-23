@@ -28,6 +28,9 @@ object Guide {
     private val qualityRx = Regex("""\b(uhd|fhd|hd|sd|4k|hevc|h265|1080p|720p|50fps|backup)\b""")
     private val plusRx = Regex("""\s*\+\s*([12])(?!\d)""")
 
+    /** "Sports+ 1", "Sports+ 2": the + is part of the name and they're numbered – not a channel an hour behind. */
+    private val numberedRx = Regex("""\S\+\s+[12](?!\d)""")
+
     fun parse(input: InputStream, channels: List<Channel>, hoursAhead: Int = 14, hoursBack: Int = 1): Parsed {
         val now = System.currentTimeMillis()
         val from = now - hoursBack * 60 * 60_000L
@@ -103,7 +106,7 @@ object Guide {
         }
         // A "+1" channel the guide doesn't have: the main channel's listings, an hour (or two) later.
         for (c in channels) {
-            if (keysByChannel.containsKey(c.id)) continue
+            if (keysByChannel.containsKey(c.id) || numberedRx.containsMatchIn(c.name)) continue
             val n = norm(c.name)
             val hours = n.takeLast(1).toIntOrNull()?.takeIf { n.dropLast(1).endsWith("plus") } ?: continue
             val main = byName[n.removeSuffix("plus$hours")]?.firstNotNullOfOrNull { keysByChannel[it.id] } ?: continue
