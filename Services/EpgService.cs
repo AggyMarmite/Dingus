@@ -816,7 +816,8 @@ public static class EpgService
     }
 
     static readonly Regex CountryRx = new(@"^\s*[\[\(|]?\s*([a-z]{2,3})\s*(?:[\]\)|:]|\s-\s)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    static readonly Regex TimeshiftRx = new(@"(?:\+\s*([1-9])|\bplus\s*([1-9]))(?!\d)(?:\s*(?:h|hr|hrs|hour|hours)\b)?",
+    // ("Sports+ 1" – the + part of the name, then a number – is the first of several channels, not one an hour behind.)
+    static readonly Regex TimeshiftRx = new(@"(?:(?:\+|(?<!\S)\+\s+)([1-9])|\bplus\s*([1-9]))(?!\d)(?:\s*(?:h|hr|hrs|hour|hours)\b)?",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
     static readonly Regex NumberWordRx = new(@"\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\b",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);

@@ -385,6 +385,7 @@ public sealed class PlayerService
             _playingSince = DateTime.MaxValue;
             Player.EnableHardwareDecoding = HardwareFor(_pic);
             using var media = new Media(Vlc, uri, opts.ToArray());
+            Interlocked.Exchange(ref _soughtTo, -1);
             Player.Play(media);
             Player.Volume = s.Volume;
             ApplyPictureNow();
@@ -398,16 +399,27 @@ public sealed class PlayerService
     }
     public void TogglePause() => Enqueue(() => Player.Pause());
 
+    long _soughtTo = -1;
+    /// <summary>Where the last skip in this film or episode went (-1: none since it was opened).</summary>
+    public long SoughtTo => Interlocked.Read(ref _soughtTo);
+
     public void SeekBy(long ms) => Enqueue(() =>
     {
         if (!Player.IsSeekable) return;
         var len = Player.Length;
         var t = Math.Max(0, Player.Time + ms);
         if (len > 0) t = Math.Min(t, len - 1000);
+        Interlocked.Exchange(ref _soughtTo, t);
         Player.Time = t;
     });
 
-    public void SeekTo(long ms) => Enqueue(() => { if (Player.IsSeekable) Player.Time = Math.Max(0, ms); });
+    public void SeekTo(long ms) => Enqueue(() =>
+    {
+        if (!Player.IsSeekable) return;
+        var t = Math.Max(0, ms);
+        Interlocked.Exchange(ref _soughtTo, t);
+        Player.Time = t;
+    });
 
     public void SetVolume(int v) => Enqueue(() => Player.Volume = Math.Clamp(v, 0, 100));
     public void SetMute(bool m) => Enqueue(() => Player.Mute = m);

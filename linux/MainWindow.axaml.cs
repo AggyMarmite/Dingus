@@ -2064,6 +2064,7 @@ public partial class MainWindow : Window
     {
         if (_vod == null) { ExitPlayer(); return; }
         // Stopped well before the end: the connection dropped, so it's opened again from there (your place is kept).
+        _lastVodTime = VodEnd.Place(_lastVodTime, _svc?.SoughtTo ?? -1);
         if (_vod.ResumeKey != null && _currentUrl?.StartsWith("file:") == false && _vodEnd.Dropped(_lastVodTime, _lastVodLen))
         {
             Log.Info($"Film or episode cut off at {_lastVodTime / 1000} s of {_lastVodLen / 1000} s: opening it again");

@@ -39,6 +39,7 @@ public static class ReviewChecks
             await Check("damaged history file", () => Task.FromResult(DamagedFile(dir)));
             await Check("sport further ahead in the guide", () => Task.Run(() => FarAhead(dir)));
             await Check("pictures that didn't load", () => Pictures());
+            await Check("+1 channels and numbered ones", () => Task.FromResult(PlusOnes()));
             await Check("reminders for a team you stop following", () => Task.FromResult(Unfollow()));
             await Check("VPN dropping", Vpn.SelfTestAsync);
             await Check("the VPN key's file", () => Task.FromResult(PrivateFile(dir)));
@@ -92,6 +93,9 @@ public static class ReviewChecks
         if (!e.Dropped(hour / 3, hour)) return "stopping a third of the way through counted as the end";
         if (!e.Dropped(hour / 2, hour)) return "a second drop, further on, counted as the end";
         if (e.Dropped(hour / 2 + 2000, hour)) return "a file that ends there would be opened again for ever";
+        // Skipping quickly to the end: the last place seen playing is well before it.
+        if (new VodEnd().Dropped(VodEnd.Place(hour * 85 / 100, hour - 1000), hour)) return "skipping quickly to the end counted as cut off";
+        if (!new VodEnd().Dropped(VodEnd.Place(hour / 2, hour / 3), hour) || VodEnd.Place(hour / 2, -1) != hour / 2) return "an earlier skip changed where it had got to";
         e.Reset();
         return e.Dropped(hour / 2, hour) ? null : "a new title remembered the last one's drops";
     }
@@ -191,7 +195,27 @@ public static class ReviewChecks
         ImageFiles.Failed(gone, lasting: true);
         if (ImageFiles.WorthRetrying(gone)) return "a picture that's gone would be asked for over and over";
         ImageFiles.ForgetFailures();
-        return ImageFiles.HasFailed(gone) ? "it still counted as failed" : null;
+        if (ImageFiles.HasFailed(gone)) return "it still counted as failed";
+        // A server that isn't answering is left alone for a while, and used as normal once it answers.
+        for (int i = 1; i <= 3; i++)
+        {
+            if (ImageFiles.Resting(gone)) return $"its server was left alone after {i - 1} tries";
+            await ImageFiles.EnsureAsync(gone + "?" + i);
+        }
+        if (!ImageFiles.Resting(gone)) return "a server that isn't answering kept being asked";
+        if (ImageFiles.Resting("http://127.0.0.1:2/other.png")) return "another server was left alone too";
+        if (await ImageFiles.EnsureAsync(gone + "?4") != null || !ImageFiles.WorthRetrying(gone + "?4")) return "a picture skipped meanwhile wouldn't be tried again";
+        ImageFiles.Answered(gone, true);
+        if (ImageFiles.Resting(gone)) return "it was still left alone after it answered";
+        ImageFiles.ForgetFailures();
+        return null;
+    }
+
+    static string PlusOnes()
+    {
+        foreach (var (name, want) in new[] { ("ITV2+1", 1), ("ITV2 +1 HD", 1), ("ITV2 + 1", 1), ("Channel Four plus 1", 1), ("E4 +2h", 2), ("UK: Sports+ 1", 0), ("Sports+ 2 HD", 0), ("Sports+", 0) })
+            if ((EpgService.TimeshiftOf(name, out var h, out _) ? h : 0) is var got && got != want) return $"“{name}” was taken as {got} hours behind, not {want}";
+        return null;
     }
 
     /// <summary>Only you (and the system) can read it, it can be written again, and what's in it is what was written.</summary>

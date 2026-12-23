@@ -83,6 +83,12 @@ public sealed class VodEnd
     public void Reset() => _droppedAt = -1;
 
     /// <summary>
+    /// Where it had got to: the last place seen playing, or where you've just skipped to when that's further on (a few quick
+    /// skips can reach the end before the clock is looked at again – that isn't being cut off).
+    /// </summary>
+    public static long Place(long lastSeenMs, long soughtToMs) => Math.Max(lastSeenMs, soughtToMs);
+
+    /// <summary>
     /// True when it stopped well before its end, so it should be opened again from there. Stopping a second time at the
     /// same place means that's simply where the file ends (a copy that was cut short): then it has ended.
     /// </summary>
