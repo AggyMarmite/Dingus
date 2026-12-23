@@ -728,9 +728,11 @@ public partial class MainWindow
         RecordButton.Visibility = _nowLive ? Visibility.Visible : Visibility.Collapsed;
         var row = _nowChannel == null ? null : _guide.RowFor(_nowChannel.Id);
         var p = row == null ? null : DataService.Instance.Epg.At(_guide.EpgIdOf(row), DateTime.Now);
-        bool on = row != null && p != null && RecordingService.IsScheduled(row.Channel.Id, p.Start);
+        var rec = Views.RecordUi.RecordingNow(row, p, DateTime.Now);
+        bool on = rec != null;
+        string stop = p != null && rec?.Start == p.Start ? "Recording this programme – click to stop (R)" : "Recording this channel – click to stop (R)";
         RecordButton.Foreground = on ? (Brush)FindResource("LiveBrush") : Brushes.White;
-        RecordButton.ToolTip = on ? "Recording this programme – click to stop (R)" : "Record this programme (R)";
+        RecordButton.ToolTip = on ? stop : p == null ? "Record this channel for an hour (R)" : "Record this programme (R)";
     }
 }
 

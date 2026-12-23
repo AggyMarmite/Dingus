@@ -86,7 +86,7 @@ public static partial class Updater
         stack.Children.Add(new TextBlock
         {
             Text = canSwap
-                ? $"You have {Current.ToString(3)}. The update downloads ({r.Size / 1024.0 / 1024.0:0} MB), then Dingus closes, updates and opens again."
+                ? $"You have {Current.ToString(3)}. The update downloads{SizeNote(r)}, then Dingus closes, updates and opens again."
                 : $"You have {Current.ToString(3)}. Download the new version from the releases page.",
             Foreground = Res("MutedBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0),
         });
@@ -96,17 +96,32 @@ public static partial class Updater
         var w = Dialogs.Frame("Update available", stack, 520);
         later.Click += (_, _) => w.Close();
         skip.Click += (_, _) => { SettingsStore.Current.SkippedVersion = r.Tag; SettingsStore.Save(); w.Close(); };
+        // A recording in progress: updating closes Dingus, so it asks first – also when one starts during the download.
+        bool stopRecording = false;
+        string path = null;
+        bool AskAboutRecording()
+        {
+            if (RecordingService.ActiveCount == 0 || stopRecording) return false;
+            stopRecording = true;
+            status.Text = "A recording is in progress. Updating stops it (what's recorded so far is kept).";
+            update.Content = "Stop recording and update";
+            update.IsEnabled = later.IsEnabled = skip.IsEnabled = true;
+            return true;
+        }
         update.Click += async (_, _) =>
         {
             if (!canSwap) { OpenUrl(r.PageUrl ?? ReleasesPage); w.Close(); return; }
+            if (AskAboutRecording()) return;
             update.IsEnabled = later.IsEnabled = skip.IsEnabled = false;
             try
             {
-                var path = await DownloadAsync(r, p => status.Text = $"Downloading… {p:0}%");
+                path ??= await DownloadAsync(r, p => status.Text = $"Downloading… {p:0}%");
+                if (AskAboutRecording()) return;
                 status.Text = "Installing…";
                 if (Os.Mac)
                 {
                     await Task.Run(() => InstallMac(path));
+                    RecordingService.StopAll();
                     App.Restart();
                     return;
                 }
@@ -115,6 +130,7 @@ public static partial class Updater
                 File.Copy(path, staged, true);
                 File.SetUnixFileMode(staged, File.GetUnixFileMode(target) | UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute);
                 File.Move(staged, target, true); // the running copy keeps working until it closes
+                RecordingService.StopAll();
                 App.Restart();
             }
             catch (Exception ex)
@@ -123,6 +139,7 @@ public static partial class Updater
                 status.Text = "The update didn't work: " + Http.Friendly(ex) + ". You can get it from the releases page instead.";
                 update.IsEnabled = later.IsEnabled = skip.IsEnabled = true;
                 update.Content = "Try again";
+                path = null;
             }
         };
         await Dialogs.Show(w, owner);

@@ -135,8 +135,20 @@ public static class M3uParser
     /// <summary>The display name is everything after the first comma that follows the attributes.</summary>
     static string ExtractName(string line)
     {
-        int lastQuote = line.LastIndexOf('"');
-        int comma = line.IndexOf(',', lastQuote < 0 ? 0 : lastQuote);
+        // The first comma that isn't inside quotes – so a name with quotes in it ("Movie "The One"") is still found.
+        int comma = -1;
+        bool quoted = false;
+        for (int i = 0; i < line.Length && comma < 0; i++)
+        {
+            if (line[i] == '"') quoted = !quoted;
+            else if (line[i] == ',' && !quoted) comma = i;
+        }
+        if (comma < 0)
+        {
+            // An odd quote inside an attribute: after the last complete one.
+            var last = AttrRx.Matches(line).LastOrDefault();
+            comma = line.IndexOf(',', last == null ? 0 : last.Index + last.Length);
+        }
         if (comma < 0) return null;
         var n = line.Substring(comma + 1).Trim();
         return n.Length == 0 ? null : n;

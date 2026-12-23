@@ -43,6 +43,7 @@ public partial class App : Application
                 SettingsStore.Save();
                 HistoryStore.SaveNow();
                 KeepAwake.Set(false);
+                KeepAwake.SetRecording(false);
                 Vpn.Shutdown(); // the tunnel comes down with Dingus
             };
             SingleInstance.Activated += () => Dispatcher.UIThread.Post(() => main.BringToFront());

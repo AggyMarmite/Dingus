@@ -45,7 +45,7 @@ public partial class HomeView : UserControl, IPage
         {
             if (_hooked || Guide == null) return;
             _hooked = true;
-            Guide.RowsRebuilt += () => { if (_shown) Dispatcher.InvokeAsync(Build, DispatcherPriority.Background); };
+            Guide.RowsRebuilt += () => { if (_shown) Dispatcher.InvokeAsync(() => { Build(); BuildTitleRows(); }, DispatcherPriority.Background); };
         };
         DataService.Instance.EpgChanged += () => { if (_shown) Build(); };
         DataService.Instance.AccountChanged += () => { if (_shown) UpdateAccount(); };
@@ -69,14 +69,17 @@ public partial class HomeView : UserControl, IPage
 
     /// <summary>Trending films and shows and "Because you watched…", from the film database (each shown when it's ready).</summary>
     DateTime _titleRowsBuiltUtc;
-    object _titleRowsCatalog;
+    /// <summary>What the kept rows were made from, and what the ones being made now are (<see cref="TitleRows.Stamp"/>).</summary>
+    string _titleRowsStamp, _titleRowsMaking;
     List<WideCard> _keptTrendFilms, _keptTrendShows, _keptBecause;
     string _keptBecauseTitle;
 
     async void BuildTitleRows()
     {
+        if (!_shown) return;
+        var stamp = TitleRows.Stamp();
         // Built recently for the same playlist: the same cards (pictures and logos already found) go straight back.
-        if (_keptTrendFilms != null && ReferenceEquals(_titleRowsCatalog, DataService.Instance.Catalog) && DateTime.UtcNow - _titleRowsBuiltUtc < TimeSpan.FromMinutes(30))
+        if (_keptTrendFilms != null && _titleRowsStamp == stamp && DateTime.UtcNow - _titleRowsBuiltUtc < TimeSpan.FromMinutes(30))
         {
             TrendFilmsList.ItemsSource = _keptTrendFilms;
             TrendFilmsSection.Visibility = _keptTrendFilms.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -87,6 +90,8 @@ public partial class HomeView : UserControl, IPage
             BecauseSection.Visibility = _keptBecauseTitle != null && _keptBecause.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             return;
         }
+        if (_titleRowsMaking == stamp) return; // (on their way already)
+        _titleRowsMaking = stamp;
         int token = ++_titleRowsToken;
         List<WideCard> films = new(), shows = new();
         void Ui(Action a) => Dispatcher.BeginInvoke(a, DispatcherPriority.Background);
@@ -114,14 +119,15 @@ public partial class HomeView : UserControl, IPage
             BecauseHeader.Text = $"Because you watched {title}";
             BecauseSection.Visibility = title != null && cards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             TitleRows.FillImages(cards, Ui);
-            if (films != null && shows != null)
+            if (films != null && shows != null && films.Count + shows.Count > 0) // (none: made again next time, not kept)
             {
                 _keptTrendFilms = films; _keptTrendShows = shows; _keptBecause = cards; _keptBecauseTitle = title;
-                _titleRowsCatalog = DataService.Instance.Catalog;
+                _titleRowsStamp = stamp;
                 _titleRowsBuiltUtc = DateTime.UtcNow;
             }
         }
         catch (Exception ex) { Log.Error(ex); }
+        finally { if (token == _titleRowsToken) _titleRowsMaking = null; }
     }
 
     void Wide_Click(object sender, RoutedEventArgs e)
@@ -132,6 +138,7 @@ public partial class HomeView : UserControl, IPage
     public void OnHidden()
     {
         _shown = false;
+        _titleRowsMaking = null;
         _refresh.Stop();
         _advance.Stop();
         foreach (var list in new ItemsControl[] { NextList, SportList, RemindList, PicksList, ResumeList, MyListList, RecentList, FavList, NewFilmsList, NewShowsList, TrendFilmsList, TrendShowsList, BecauseList })

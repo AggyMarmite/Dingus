@@ -58,7 +58,7 @@ public static partial class Updater
         stack.Children.Add(new TextBlock { Text = $"Dingus {r.Version.ToString(3)} is available", FontSize = 19, FontWeight = FontWeights.SemiBold });
         stack.Children.Add(new TextBlock
         {
-            Text = $"You have {Current.ToString(3)}. The update downloads ({r.Size / 1024.0 / 1024.0:0} MB), then Dingus closes, updates and opens again.",
+            Text = $"You have {Current.ToString(3)}. The update downloads{SizeNote(r)}, then Dingus closes, updates and opens again.",
             Foreground = (Brush)res["MutedBrush"], TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0),
         });
         if (notes.Text.Length > 0) stack.Children.Add(notes); else stack.Children.Add(new Border { Height = 18 });
@@ -75,15 +75,30 @@ public static partial class Updater
         stack.MouseLeftButtonDown += (_, e) => { if (e.ButtonState == System.Windows.Input.MouseButtonState.Pressed && e.OriginalSource is not TextBox) w.DragMove(); };
         later.Click += (_, _) => w.Close();
         skip.Click += (_, _) => { SettingsStore.Current.SkippedVersion = r.Tag; SettingsStore.Save(); w.Close(); };
+        // A recording in progress: updating closes Dingus, so it asks first – also when one starts during the download.
+        bool stopRecording = false;
+        string path = null;
+        bool AskAboutRecording()
+        {
+            if (RecordingService.ActiveCount == 0 || stopRecording) return false;
+            stopRecording = true;
+            status.Text = "A recording is in progress. Updating stops it (what's recorded so far is kept).";
+            update.Content = "Stop recording and update";
+            update.IsEnabled = later.IsEnabled = skip.IsEnabled = true;
+            return true;
+        }
         update.Click += async (_, _) =>
         {
+            if (AskAboutRecording()) return;
             update.IsEnabled = later.IsEnabled = skip.IsEnabled = false;
             try
             {
-                var path = await DownloadAsync(r, p => status.Text = $"Downloading… {p:0}%");
+                path ??= await DownloadAsync(r, p => status.Text = $"Downloading… {p:0}%");
+                if (AskAboutRecording()) return;
                 status.Text = "Installing…";
                 Process.Start(new ProcessStartInfo(path, "/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS") { UseShellExecute = true });
                 App.ReleaseSingleInstance(); // let the updated copy start
+                RecordingService.StopAll(); // (asked above: no second question on the way out)
                 Application.Current.Shutdown();
             }
             catch (Exception ex)
@@ -92,6 +107,7 @@ public static partial class Updater
                 status.Text = "The download didn't work: " + Http.Friendly(ex) + ". You can get it from the releases page instead.";
                 update.IsEnabled = later.IsEnabled = skip.IsEnabled = true;
                 update.Content = "Try again";
+                path = null;
             }
         };
         w.ShowDialog();

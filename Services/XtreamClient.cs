@@ -43,7 +43,17 @@ public class XtreamClient
         + (action == null ? "" : "&action=" + action) + extra;
 
     public string EpgUrl => $"{BaseUrl}/xmltv.php?username={Uri.EscapeDataString(_user)}&password={Uri.EscapeDataString(_pass)}";
-    public string LiveUrl(Channel c, bool hls) => $"{BaseUrl}/live/{_user}/{_pass}/{c.Id}.{(hls ? "m3u8" : "ts")}";
+
+    /// <summary>
+    /// The login as part of a stream's address: characters that would end or change the address ("#", "?", "%", "/", a
+    /// space…) are written so they don't. Everything else is left exactly as it's always been sent.
+    /// </summary>
+    internal static string PathPart(string s) =>
+        string.Concat(s.EnumerateRunes().Select(r => r.Value > 126 || r.Value <= 32 || "#?%/\\\"<>^`{|}".Contains((char)r.Value) ? Uri.EscapeDataString(r.ToString()) : r.ToString()));
+    string UserPart => PathPart(_user);
+    string PassPart => PathPart(_pass);
+
+    public string LiveUrl(Channel c, bool hls) => $"{BaseUrl}/live/{UserPart}/{PassPart}/{c.Id}.{(hls ? "m3u8" : "ts")}";
     /// <summary>
     /// Xtream catch-up ("timeshift") stream. <paramref name="startLocal"/> is the programme's real
     /// start in this PC's time; the panel expects it in the provider's own time zone.
@@ -57,11 +67,11 @@ public class XtreamClient
             catch { /* unknown zone – fall back to local time */ }
         }
         var start = t.ToString("yyyy-MM-dd:HH-mm", System.Globalization.CultureInfo.InvariantCulture);
-        return $"{BaseUrl}/timeshift/{_user}/{_pass}/{Math.Max(1, durationMinutes)}/{start}/{c.Id}.ts";
+        return $"{BaseUrl}/timeshift/{UserPart}/{PassPart}/{Math.Max(1, durationMinutes)}/{start}/{c.Id}.ts";
     }
 
-    public string MovieUrl(Movie m) => $"{BaseUrl}/movie/{_user}/{_pass}/{m.Id}.{m.Ext ?? "mp4"}";
-    public string EpisodeUrl(Episode e) => $"{BaseUrl}/series/{_user}/{_pass}/{e.Id}.{e.Ext ?? "mp4"}";
+    public string MovieUrl(Movie m) => $"{BaseUrl}/movie/{UserPart}/{PassPart}/{m.Id}.{m.Ext ?? "mp4"}";
+    public string EpisodeUrl(Episode e) => $"{BaseUrl}/series/{UserPart}/{PassPart}/{e.Id}.{e.Ext ?? "mp4"}";
 
     static async Task<JsonDocument> GetJsonAsync(string url, CancellationToken ct)
     {

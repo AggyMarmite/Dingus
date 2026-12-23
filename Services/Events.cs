@@ -19,6 +19,8 @@ public sealed class EventGame
     public List<(GuideRow Row, Programme Programme)> Showings { get; } = new();
     /// <summary>The followed team it was found for (null for a search).</summary>
     public string Team { get; set; }
+    /// <summary>Each followed team playing in it.</summary>
+    internal List<string> Teams { get; } = new();
     public GuideRow Row => Showings[0].Row;
     public Programme Programme => Showings[0].Programme;
     public bool IsLiveAt(DateTime now) => Start <= now && End > now;
@@ -108,10 +110,38 @@ public static class Events
         return res;
     }
 
+    /// <summary>Other clubs whose names contain a team's name: "Inter" isn't Inter Miami, nor "Milan" Inter Milan.</summary>
+    static readonly (string Team, string[] Not)[] NotThese =
+    {
+        ("inter", new[] { "inter miami", "inter turku", "inter zapresic", "inter club d escaldes" }),
+        ("ac milan", new[] { "inter milan", "inter de milan" }),
+        ("nottingham forest", new[] { "forest green" }),
+        ("newcastle", new[] { "newcastle jets", "newcastle knights", "newcastle falcons", "newcastle eagles", "newcastle red bulls", "newcastle under lyme" }),
+        ("leeds", new[] { "leeds rhinos", "leeds tykes" }),
+        ("barcelona", new[] { "barcelona guayaquil", "barcelona de guayaquil" }),
+        ("atletico madrid", new[] { "atletico mineiro", "atletico nacional", "atletico paranaense", "atletico goianiense", "atletico tucuman", "atletico san luis", "atletico huila", "atletico bucaramanga", "atletico rafaela" }),
+        ("rangers", new[] { "queens park rangers", "new york rangers", "ny rangers", "texas rangers", "carrick rangers", "berwick rangers", "enugu rangers" }),
+        ("arsenal", new[] { "arsenal tula", "arsenal sarandi", "arsenal de sarandi" }),
+        ("liverpool", new[] { "liverpool montevideo" }),
+        ("everton", new[] { "everton de vina", "everton vina" }),
+    };
+
+    /// <summary>The longer names to leave out when looking for this team (none when it's one of them itself).</summary>
+    static List<string> Others(List<string> variants)
+    {
+        var res = new List<string>();
+        foreach (var (team, not) in NotThese)
+            if (variants.Contains(Norm(team)))
+                foreach (var x in not) if (Norm(x) is var n && !variants.Contains(n)) res.Add(n);
+        return res;
+    }
+
     /// <summary>What to look for: one side ("Arsenal") or two ("Arsenal v Chelsea"), each with its other names.</summary>
     public sealed record Query(List<List<string>> Sides)
     {
         public bool IsEmpty => Sides.Count == 0;
+        /// <summary>For each side, other clubs' names that contain it.</summary>
+        internal List<List<string>> Not { get; } = Sides.Select(Others).ToList();
     }
 
     static readonly Regex SideSplit = new(@"\s+(?:v|vs|versus|-|x|@)\.?\s+", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -130,10 +160,13 @@ public static class Events
     public static bool Matches(string normText, Query q)
     {
         if (q.IsEmpty) return false;
-        foreach (var side in q.Sides)
+        for (int i = 0; i < q.Sides.Count; i++)
         {
+            var side = q.Sides[i];
             bool any = false;
-            foreach (var v in side) if (normText.Contains(v, StringComparison.Ordinal)) { any = true; break; }
+            var text = normText;
+            foreach (var o in q.Not[i]) if (text.Contains(o, StringComparison.Ordinal)) text = text.Replace(o, " / ");
+            foreach (var v in side) if (text.Contains(v, StringComparison.Ordinal)) { any = true; break; }
             if (!any) return false;
         }
         return true;
@@ -285,8 +318,9 @@ public static class Events
             {
                 // Two followed teams playing each other: one game.
                 var dup = all.FirstOrDefault(x => x.Key == g.Key && Math.Abs((x.Start - g.Start).TotalMinutes) <= 30);
-                if (dup != null) { dup.Team = dup.Team + " & " + t; continue; }
+                if (dup != null) { dup.Team = dup.Team + " & " + t; dup.Teams.Add(t); continue; }
                 g.Team = t;
+                g.Teams.Add(t);
                 all.Add(g);
             }
         }
@@ -313,7 +347,13 @@ public static class Events
     {
         var s = SettingsStore.Current;
         s.FollowedTeams?.RemoveAll(t => Norm(t) == Norm(team));
+        // Its games are no longer "already done": following it again sets their reminders again. (A game with another of
+        // your teams stays done, so one you cleared yourself doesn't come back.)
+        var q = TeamQuery(team);
+        var still = (s.FollowedTeams ?? new()).Select(TeamQuery).ToList();
+        s.TeamRemindersSet?.RemoveAll(k => k.IndexOf('|') is var i && i > 0 && Norm(k[(i + 1)..]) is var g && Matches(g, q) && !still.Any(o => Matches(g, o)));
         SettingsStore.Save();
+        ReminderService.RemoveForTeam(team);
     }
 
     /// <summary>True when the game already has a reminder on any of its channels.</summary>
@@ -352,7 +392,7 @@ public static class Events
             s.TeamRemindersSet.Add(key);
             changed = true;
             if (HasReminder(g)) continue;
-            ReminderService.Toggle(g.Row.Channel.Id, g.Row.DisplayName, g.Programme);
+            ReminderService.Toggle(g.Row.Channel.Id, g.Row.DisplayName, g.Programme, g.Teams);
             added++;
         }
         if (changed) SettingsStore.Save();

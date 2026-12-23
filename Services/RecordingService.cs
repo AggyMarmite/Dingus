@@ -88,12 +88,7 @@ public static class RecordingService
 
     public static void Start()
     {
-        try
-        {
-            if (File.Exists(FilePath))
-                _items = JsonSerializer.Deserialize<List<Recording>>(File.ReadAllText(FilePath), Opts) ?? new();
-        }
-        catch (Exception ex) { Log.Error(ex); _items = new(); }
+        _items = JsonFile.Read<List<Recording>>(FilePath, Opts).Value ?? new();
 
         // Dingus was closed (or crashed) while recording: keep what was saved.
         foreach (var r in _items.Where(r => r.IsActive))
@@ -137,6 +132,13 @@ public static class RecordingService
     public static Recording Find(string channelId, DateTime start)
     {
         lock (_items) return _items.FirstOrDefault(r => r.ChannelId == channelId && r.Start == start && (r.IsUpcoming || r.IsActive));
+    }
+
+    /// <summary>What's recording (or just about to) on the channel at <paramref name="now"/>: a time slot or the hour the
+    /// player's Record button sets when there's no guide. A programme that has ended but is still in its extra minutes isn't.</summary>
+    public static Recording OnNow(string channelId, DateTime now)
+    {
+        lock (_items) return _items.FirstOrDefault(r => r.ChannelId == channelId && r.Start <= now && r.End > now && (r.IsUpcoming || r.IsActive));
     }
 
     /// <summary>Cancels a scheduled recording, or stops one that's running (what's recorded so far is kept).</summary>
@@ -188,9 +190,7 @@ public static class RecordingService
         {
             List<Recording> copy;
             lock (_items) copy = _items.ToList();
-            var tmp = FilePath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(copy, Opts));
-            File.Move(tmp, FilePath, true);
+            JsonFile.Write(FilePath, copy, Opts);
         }
         catch (Exception ex) { Log.Error(ex); }
     }
@@ -461,6 +461,7 @@ public static class RecordingService
         lock (Running) foreach (var c in Running.Values) c.Cancel();
         foreach (var r in All.Where(r => r.IsActive)) { r.Status = RecordingStatus.Partial; r.Error = "Dingus was closed during the recording."; }
         Save();
+        KeepAwake.SetRecording(false); // (nothing's recording now: the computer may sleep again)
     }
 
     static string SafeName(string s)

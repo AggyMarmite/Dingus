@@ -179,19 +179,27 @@ public partial class SettingsView : UserControl, IPage
         LockChecks.ItemsSource = boxes;
     }
 
-    void Lock_Toggled(object sender, RoutedEventArgs e)
+    async void Lock_Toggled(object sender, RoutedEventArgs e)
     {
         if (_loading || sender is not CheckBox { Tag: string id } cb) return;
         var p = DataService.Instance.Active;
         if (p == null) return;
-        foreach (var member in DataService.Instance.MembersOf(_lockKind, id)) // (every category in a merged one)
+        bool on = cb.IsChecked == true, unlocked = false;
+        var kind = _lockKind;
+        if (!on && Parental.Active) // taking a lock off needs the PIN
         {
-            var key = _lockKind + ":" + member;
+            if (!await Parental.TryUnlockAsync(Owner)) { _loading = true; cb.IsChecked = true; _loading = false; return; }
+            unlocked = true;
+        }
+        foreach (var member in DataService.Instance.MembersOf(kind, id)) // (every category in a merged one)
+        {
+            var key = kind + ":" + member;
             p.LockedCategories.Remove(key);
-            if (cb.IsChecked == true) p.LockedCategories.Add(key);
+            if (on) p.LockedCategories.Add(key);
         }
         SettingsStore.Save();
         if (Parental.Active) DataService.Instance.NotifyCatalogChanged();
+        if (unlocked) Populate();
     }
 
     void LockKind_Checked(object sender, RoutedEventArgs e)
@@ -201,13 +209,19 @@ public partial class SettingsView : UserControl, IPage
         PopulateLocks();
     }
 
-    void AutoLock_Changed(object sender, RoutedEventArgs e)
+    async void AutoLock_Changed(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
-        S.AutoLockAdult = AutoLockToggle.IsChecked == true;
+        bool on = AutoLockToggle.IsChecked == true, unlocked = false;
+        if (!on && Parental.Active) // taking the locks off needs the PIN
+        {
+            if (!await Parental.TryUnlockAsync(Owner)) { _loading = true; AutoLockToggle.IsChecked = true; _loading = false; return; }
+            unlocked = true;
+        }
+        S.AutoLockAdult = on;
         SettingsStore.Save();
         if (Parental.Active) DataService.Instance.NotifyCatalogChanged();
-        PopulateLocks();
+        if (unlocked) Populate(); else PopulateLocks();
     }
 
     async void Pin_Click(object sender, RoutedEventArgs e)

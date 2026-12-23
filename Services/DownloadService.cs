@@ -98,11 +98,7 @@ public static class DownloadService
     {
         if (_started) return;
         _started = true;
-        try
-        {
-            if (File.Exists(FilePath)) _items = JsonSerializer.Deserialize<List<Download>>(File.ReadAllText(FilePath), Opts) ?? new();
-        }
-        catch (Exception ex) { Log.Error(ex); _items = new(); }
+        _items = JsonFile.Read<List<Download>>(FilePath, Opts).Value ?? new();
         foreach (var d in _items)
         {
             if (d.Status is DownloadStatus.Downloading or DownloadStatus.Waiting) d.Status = DownloadStatus.Queued; // carry on where it was
@@ -119,9 +115,7 @@ public static class DownloadService
         {
             List<Download> copy;
             lock (Gate) copy = _items.ToList();
-            var tmp = FilePath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(copy, Opts));
-            File.Move(tmp, FilePath, true);
+            JsonFile.Write(FilePath, copy, Opts);
         }
         catch (Exception ex) { Log.Error(ex); }
     }
@@ -574,8 +568,33 @@ public static class DownloadService
     }
 
     /// <summary>The player item for a finished download (plays the file, keeps the same "Continue watching" place).</summary>
-    public static VodItem ToVod(Download d) => new()
+    public static VodItem ToVod(Download d)
     {
+        var item = Item(d);
+        // The episode straight after it, when that's downloaded too (so it's there without a connection). When the
+        // playlist can be asked, Episodes.AddNextAsync puts in the show's own next episode.
+        if (NextDownloaded(d) is { } next)
+        {
+            item.Next = () => ToVod(next);
+            item.NextLabel = next.Subtitle;
+        }
+        return item;
+    }
+
+    static Download NextDownloaded(Download d)
+    {
+        if (d.Kind != "episode" || d.SeriesId == null) return null;
+        lock (Gate)
+        {
+            var same = _items.Where(x => x.Status == DownloadStatus.Done && x.Kind == "episode" && x.SeriesId == d.SeriesId && x.PlaylistId == d.PlaylistId).ToList();
+            return same.FirstOrDefault(x => x.Season == d.Season && x.Episode == d.Episode + 1)
+                ?? (same.Any(x => x.Season == d.Season && x.Episode > d.Episode) ? null : same.FirstOrDefault(x => d.Season > 0 && x.Season == d.Season + 1 && x.Episode == 1));
+        }
+    }
+
+    static VodItem Item(Download d) => new()
+    {
+        OtherPlaylist = d.PlaylistId != null && d.PlaylistId != DataService.Instance.Active?.Id,
         Kind = d.Kind,
         Title = d.Series ?? d.Title,
         Subtitle = d.Subtitle,

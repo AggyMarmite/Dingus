@@ -58,46 +58,38 @@ public static class AppPaths
     }
 }
 
-public static class SettingsStore
+/// <summary>
+/// Small files that mustn't be lost (settings, watch history, reminders, the lists of recordings and downloads): written
+/// in one step with the one before kept as ".bak", which stands in when the file turns out to be damaged.
+/// </summary>
+public static class JsonFile
 {
-    static readonly JsonSerializerOptions Opts = new() { WriteIndented = true };
-    public static AppSettings Current { get; private set; } = new();
-
     static readonly object Gate = new();
 
-    /// <summary>The settings file was damaged at start-up, so the copy from the save before was used.</summary>
-    public static bool Recovered { get; private set; }
-
-    public static void Load()
+    /// <summary>What's in the file – or, when it's damaged, in the copy from the save before. Null when there's neither.
+    /// A damaged file is put aside as ".damaged", never written over.</summary>
+    public static (T Value, bool Recovered) Read<T>(string file, JsonSerializerOptions opts = null) where T : class
     {
-        try { Directory.CreateDirectory(AppPaths.Root); } catch (Exception ex) { Log.Error(ex); }
-        (Current, Recovered) = Read(AppPaths.SettingsFile);
-    }
-
-    /// <summary>
-    /// Reads the settings; if the file is damaged (a crash or power cut while it was being written), the copy kept from
-    /// the save before. The damaged one is put aside as ".damaged", never written over.
-    /// </summary>
-    internal static (AppSettings Settings, bool Recovered) Read(string file)
-    {
-        static AppSettings Parse(string f)
+        T Parse(string f)
         {
             if (!File.Exists(f)) return null;
-            try { return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(f), Opts); }
+            try { return JsonSerializer.Deserialize<T>(File.ReadAllText(f), opts); }
             catch (Exception ex) { Log.Error(ex); return null; }
         }
-        var s = Parse(file);
-        if (s != null) return (s, false);
-        var copy = Parse(file + ".bak");
-        if (File.Exists(file)) try { File.Move(file, file + ".damaged", true); } catch (Exception ex) { Log.Error(ex); }
-        if (copy != null) Log.Info("The settings file couldn't be read: using the copy from the save before.");
-        return (copy ?? new(), copy != null);
+        lock (Gate)
+        {
+            var s = Parse(file);
+            if (s != null) return (s, false);
+            var copy = Parse(file + ".bak");
+            if (File.Exists(file)) try { File.Move(file, file + ".damaged", true); } catch (Exception ex) { Log.Error(ex); }
+            if (copy != null) Log.Info(Path.GetFileName(file) + " couldn't be read: using the copy from the save before.");
+            return (copy, copy != null);
+        }
     }
 
-    /// <summary>Writes the settings in one step, keeping the file they replace as ".bak".</summary>
-    internal static void Write(string file, AppSettings s)
+    public static void Write<T>(string file, T value, JsonSerializerOptions opts = null)
     {
-        var json = JsonSerializer.SerializeToUtf8Bytes(s, Opts);
+        var json = JsonSerializer.SerializeToUtf8Bytes(value, opts);
         lock (Gate)
         {
             var tmp = file + ".tmp";
@@ -114,6 +106,34 @@ public static class SettingsStore
             if (File.Exists(tmp)) File.Move(tmp, file, true);
         }
     }
+}
+
+public static class SettingsStore
+{
+    static readonly JsonSerializerOptions Opts = new() { WriteIndented = true };
+    public static AppSettings Current { get; private set; } = new();
+
+    /// <summary>The settings file was damaged at start-up, so the copy from the save before was used.</summary>
+    public static bool Recovered { get; private set; }
+
+    public static void Load()
+    {
+        try { Directory.CreateDirectory(AppPaths.Root); } catch (Exception ex) { Log.Error(ex); }
+        (Current, Recovered) = Read(AppPaths.SettingsFile);
+    }
+
+    /// <summary>
+    /// Reads the settings; if the file is damaged (a crash or power cut while it was being written), the copy kept from
+    /// the save before. The damaged one is put aside as ".damaged", never written over.
+    /// </summary>
+    internal static (AppSettings Settings, bool Recovered) Read(string file)
+    {
+        var (s, recovered) = JsonFile.Read<AppSettings>(file, Opts);
+        return (s ?? new(), recovered);
+    }
+
+    /// <summary>Writes the settings in one step, keeping the file they replace as ".bak".</summary>
+    internal static void Write(string file, AppSettings s) => JsonFile.Write(file, s, Opts);
 
     /// <summary>Swaps in different settings (backup restore) and saves them.</summary>
     public static void Replace(AppSettings s)

@@ -205,19 +205,45 @@ public class ProgBlock
 }
 
 /// <summary>A line in the "On now" / "Tonight" lists.</summary>
-public class NowItem
+public class NowItem : Observable
 {
     public GuideRow Row { get; init; }
     public Programme Programme { get; init; }
-    public string TimeText { get; init; }
-    public string SubTime { get; init; }
+    string _timeText, _subTime;
+    public string TimeText { get => _timeText; set => Set(ref _timeText, value); }
+    public string SubTime { get => _subTime; set => Set(ref _subTime, value); }
     public string Title => Programme?.Title ?? "No guide information";
     public string Genre => Programme?.Genre;
-    public double Progress { get; init; }
-    public bool IsLive { get; init; }
-    public bool CanCatchup { get; init; }
-    public bool HasReminder { get; init; }
+    double _progress;
+    bool _isLive, _canCatchup, _hasReminder;
+    public double Progress { get => _progress; set => Set(ref _progress, value); }
+    public bool IsLive { get => _isLive; set => Set(ref _isLive, value); }
+    public bool CanCatchup { get => _canCatchup; set => Set(ref _canCatchup, value); }
+    public bool HasReminder { get => _hasReminder; set => Set(ref _hasReminder, value); }
     public GenreBrushType GenreBrush => Services.Genres.Brush(Programme?.Genre);
+
+    /// <summary>
+    /// The same programmes in the same order: brings <paramref name="shown"/> up to date where it is ("12 min left", the
+    /// bar, "On now") and returns true. False when the list itself has changed.
+    /// </summary>
+    public static bool UpdateInPlace(IReadOnlyList<NowItem> shown, IReadOnlyList<NowItem> now)
+    {
+        if (shown == null || shown.Count != now.Count) return false;
+        for (int i = 0; i < now.Count; i++)
+            if (!ReferenceEquals(shown[i].Row, now[i].Row) || !ReferenceEquals(shown[i].Programme, now[i].Programme)) return false;
+        for (int i = 0; i < now.Count; i++)
+        {
+            var (a, b) = (shown[i], now[i]);
+            a.TimeText = b.TimeText; a.SubTime = b.SubTime; a.Progress = b.Progress;
+            a.IsLive = b.IsLive; a.CanCatchup = b.CanCatchup; a.HasReminder = b.HasReminder;
+        }
+        return true;
+    }
+
+    /// <summary>The line in <paramref name="items"/> for what was selected before: the same programme, or else what's on that channel now.</summary>
+    public static NowItem Same(IEnumerable<NowItem> items, NowItem was, bool orChannel) => was == null ? null
+        : items.FirstOrDefault(x => ReferenceEquals(x.Row, was.Row) && x.Programme.Start == was.Programme.Start)
+          ?? (orChannel ? items.FirstOrDefault(x => ReferenceEquals(x.Row, was.Row)) : null);
 }
 
 /// <summary>A game on the Events page.</summary>

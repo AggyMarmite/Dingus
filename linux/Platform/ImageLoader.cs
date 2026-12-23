@@ -13,8 +13,6 @@ namespace Dingus.Services;
 /// </summary>
 public class ImageLoader : AvaloniaObject
 {
-    static readonly HashSet<string> Failed = new();
-    static readonly object FailLock = new();
     static readonly Lru Cache = new(24L * 1024 * 1024);
 
     public static readonly AttachedProperty<int> DecodeWidthProperty =
@@ -54,15 +52,28 @@ public class ImageLoader : AvaloniaObject
     static async void OnUrlChanged(Image img, string url)
     {
         Show(img, url, null);
+        await LoadIntoAsync(img, url);
+    }
+
+    static async Task LoadIntoAsync(Image img, string url)
+    {
         if (string.IsNullOrWhiteSpace(url) || !url.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return;
         int w = GetDecodeWidth(img);
         var key = w + "|" + url;
         var hit = Cache.Get(key);
         if (hit != null) { Show(img, url, hit); return; }
-        lock (FailLock) if (Failed.Contains(url)) return;
+        bool waiting = ImageFiles.HasFailed(url);
+        if (waiting && !ImageFiles.WorthRetrying(url)) return;
         try
         {
-            var bmp = await Task.Run(() => LoadAsync(url, w)); // all off the window's thread
+            var bmp = waiting ? null : await Task.Run(() => LoadAsync(url, w)); // all off the window's thread
+            // It was the connection (a VPN switching, say): tried again while it's still the picture wanted here.
+            for (int n = 0; bmp == null && ImageFiles.WorthRetrying(url) && ImageFiles.RetryAfter(n) is { Ticks: > 0 } wait; n++)
+            {
+                await Task.Delay(wait);
+                if (GetUrl(img) != url || TopLevel.GetTopLevel(img) == null) return;
+                if (!ImageFiles.HasFailed(url)) bmp = Cache.Get(key) ?? await Task.Run(() => LoadAsync(url, w));
+            }
             if (bmp == null) return;
             Cache.Add(key, bmp);
             if (GetUrl(img) == url) Show(img, url, bmp);
@@ -77,7 +88,7 @@ public class ImageLoader : AvaloniaObject
         var key = decodeWidth + "|" + url;
         var hit = Cache.Get(key);
         if (hit != null) return hit;
-        lock (FailLock) if (Failed.Contains(url)) return null;
+        if (ImageFiles.HasFailed(url)) return null;
         try
         {
             var bmp = await Task.Run(() => LoadAsync(url, decodeWidth));
@@ -90,7 +101,7 @@ public class ImageLoader : AvaloniaObject
     static async Task<Bitmap> LoadAsync(string url, int w)
     {
         var path = await ImageFiles.EnsureAsync(url);
-        if (path == null) { MarkFailed(url); return null; }
+        if (path == null) return null; // (ImageFiles remembers why)
         return await Task.Run(() => Decode(path, w, url));
     }
 
@@ -103,19 +114,17 @@ public class ImageLoader : AvaloniaObject
         }
         catch
         {
-            MarkFailed(url);
+            ImageFiles.Failed(url, lasting: true); // unsupported format (svg/webp) or corrupt
             try { File.Delete(path); } catch { }
             return null;
         }
     }
 
-    static void MarkFailed(string url) { lock (FailLock) Failed.Add(url); }
-
     public static void ClearDiskCache()
     {
         try { foreach (var f in Directory.EnumerateFiles(AppPaths.ImageCache)) try { File.Delete(f); } catch { } }
         catch { }
-        lock (FailLock) Failed.Clear();
+        ImageFiles.ForgetFailures();
     }
 
     public static long DiskCacheBytes()

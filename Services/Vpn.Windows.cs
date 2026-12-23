@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.ServiceProcess;
 
 namespace Dingus.Services;
@@ -46,7 +48,7 @@ sealed class WindowsVpn : IVpnBackend
     public async Task<bool> PrepareAsync()
     {
         if (WireGuardExe == null) return false;
-        if (Installed() && File.Exists(ConfPath)) return true;
+        if (Installed() && File.Exists(ConfPath) && CanWrite()) return true;
         // One elevated step: a folder Dingus can write the config to, the tunnel, and permission for Dingus to start
         // and stop it from then on (so switching location never asks again).
         Directory.CreateDirectory(Path.GetTempPath());
@@ -57,6 +59,7 @@ sealed class WindowsVpn : IVpnBackend
         File.WriteAllText(script, string.Join("\r\n",
             "@echo off",
             $"mkdir \"{Dir}\" 2>nul",
+            $"del /f /q \"{ConfPath}\" 2>nul", // (another account's on this PC, which this one can't replace)
             $"copy /y \"{placeholder}\" \"{ConfPath}\" >nul",
             $"icacls \"{Dir}\" /grant *S-1-5-32-545:(OI)(CI)M /T >nul",
             $"\"{WireGuardExe}\" /installtunnelservice \"{ConfPath}\"",
@@ -80,11 +83,34 @@ sealed class WindowsVpn : IVpnBackend
         if (!Installed() && !await PrepareAsync()) return false;
         using var sc = new ServiceController(ServiceName);
         await StopAsync(sc, ct);
-        File.WriteAllText(ConfPath, config);
+        WritePrivately(ConfPath, config);
         sc.Start();
         await Task.Run(() => sc.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(20)), ct);
         sc.Refresh();
         return sc.Status == ServiceControllerStatus.Running;
+    }
+
+    /// <summary>
+    /// The config holds your VPN key, and the folder it has to be in is shared by everyone who uses the PC: the file itself
+    /// is only for your account, WireGuard (which runs as the system) and administrators.
+    /// </summary>
+    internal static void WritePrivately(string path, string config)
+    {
+        var rights = new FileSecurity();
+        rights.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        foreach (var who in new IdentityReference[] { WindowsIdentity.GetCurrent().User,
+                     new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null) })
+            rights.AddAccessRule(new FileSystemAccessRule(who, FileSystemRights.FullControl, AccessControlType.Allow));
+        File.Delete(path); // (a new file, so it has these rights from the start)
+        using var fs = new FileInfo(path).Create(FileMode.CreateNew, FileSystemRights.Write, FileShare.None, 4096, FileOptions.None, rights);
+        fs.Write(new System.Text.UTF8Encoding(false).GetBytes(config));
+    }
+
+    static bool CanWrite()
+    {
+        try { using var fs = new FileStream(ConfPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite); return true; }
+        catch (UnauthorizedAccessException) { return false; }
+        catch { return true; }
     }
 
     static async Task StopAsync(ServiceController sc, CancellationToken ct)

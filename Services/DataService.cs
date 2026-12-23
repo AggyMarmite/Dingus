@@ -938,11 +938,21 @@ public sealed class DataService
         if (into == null)
             foreach (var id in from.Split('\n')) p.CategoryMerges.Remove(id); // (a row in Your merges can be several)
         else
-            // (A category that shows merged with others – matching ones – goes in with all of them.)
-            foreach (var id in MembersOf("live", from).ToList())
-                if (id != into) p.CategoryMerges[id] = into;
+            // (A category that shows merged with others – matching ones – goes in with all of them. One you merged into it
+            // yourself keeps that merge, and follows it: undoing this one then leaves that one as it was.)
+            MergeInto(p.CategoryMerges, MembersOf("live", from).ToList(), into, _rawLive.Select(c => c.Id).ToHashSet());
         SettingsStore.Save();
         await LoadActiveAsync(); // (the saved copy again, merged the new way)
+    }
+
+    internal static void MergeInto(Dictionary<string, string> merges, IReadOnlyList<string> members, string into, HashSet<string> inPlaylist)
+    {
+        foreach (var id in members)
+        {
+            if (id == into) continue;
+            if (merges.TryGetValue(id, out var t) && t != into && members.Contains(t) && inPlaylist.Contains(t)) continue; // (its own merge leads here)
+            merges[id] = into;
+        }
     }
 
     /// <summary>

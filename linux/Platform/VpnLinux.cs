@@ -37,10 +37,11 @@ sealed class LinuxVpn : IVpnBackend
     public async Task<bool> UpAsync(string config, CancellationToken ct)
     {
         if (Problem != null) return false;
-        var dir = Path.Combine(Path.GetTempPath(), "dingus-vpn");
+        // (In Dingus's own private folder, not the shared temporary one: it holds your VPN key.)
+        var dir = Path.Combine(Vpn.Folder, "up");
         Directory.CreateDirectory(dir);
         var file = Path.Combine(dir, Name + ".conf"); // (the file's name is the connection's name)
-        await File.WriteAllTextAsync(file, config, ct);
+        WritePrivately(file, config);
         try
         {
             await RunAsync("connection", "down", Name);
@@ -52,6 +53,17 @@ sealed class LinuxVpn : IVpnBackend
             return up == 0;
         }
         finally { try { File.Delete(file); } catch { } }
+    }
+
+    /// <summary>A file only your account can read (it holds your VPN key).</summary>
+    internal static void WritePrivately(string path, string config)
+    {
+        File.Delete(path);
+        using var fs = new FileStream(path, new FileStreamOptions
+        {
+            Mode = FileMode.CreateNew, Access = FileAccess.Write, UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite,
+        });
+        fs.Write(System.Text.Encoding.UTF8.GetBytes(config));
     }
 
     public async Task DownAsync()

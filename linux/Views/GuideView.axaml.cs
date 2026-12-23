@@ -45,6 +45,8 @@ public partial class GuideView : UserControl, IPage
 
     GuideRow _heroRow;
     Programme _heroProg;
+    /// <summary>You picked a programme that had already finished (catch-up): its details stay until you pick something else.</summary>
+    bool _heroOver;
 
     readonly DispatcherTimer _clock;
     readonly DispatcherTimer _debounce;
@@ -193,8 +195,13 @@ public partial class GuideView : UserControl, IPage
             if (r.Logo == null) r.Logo = r.Variants.Select(v => epg.Icon(v.Id)).FirstOrDefault(l => l != null);
         }
         RecomputeBlocks();
-        if (_heroRow != null) ShowHero(_heroRow, null);
-        if (_mode != "grid") BuildList();
+        if (_heroRow != null)
+        {
+            // Looking at an earlier or later programme: still that one, as the new guide has it.
+            var picked = _heroProg != null && (_heroOver || _heroProg.Start > DateTime.Now) ? epg.At(_heroRow.EpgId, _heroProg.Start) : null;
+            ShowHero(_heroRow, picked != null && picked.Start == _heroProg.Start ? picked : null);
+        }
+        if (_mode != "grid") BuildList(refresh: true);
     }
 
     void ApplyFilter()
@@ -353,8 +360,9 @@ public partial class GuideView : UserControl, IPage
     void OnClock()
     {
         RecomputeBlocks();
-        if (_heroRow != null && (IsLiveHero || _heroProg.End <= DateTime.Now))
+        if (_heroRow != null && !_heroOver && (IsLiveHero || _heroProg.End <= DateTime.Now))
             ShowHero(_heroRow, null);
+        if (_mode is "now" or "tonight") BuildList(refresh: true); // ("min left", the bars, and what's on moving along)
     }
 
     bool IsLiveHero => _heroProg == null || (_heroProg.Start <= DateTime.Now && _heroProg.End > DateTime.Now);
@@ -399,6 +407,7 @@ public partial class GuideView : UserControl, IPage
         var epg = ds.Epg;
         var now = DateTime.Now;
         var current = epg.At(r.EpgId, now);
+        _heroOver = p != null && p.End <= now;
         p ??= current;
         _heroProg = p;
 
@@ -833,7 +842,7 @@ public partial class GuideView : UserControl, IPage
     void OnRemindersChanged()
     {
         RecomputeBlocks();
-        if (_mode != "grid") BuildList();
+        if (_mode != "grid") BuildList(refresh: true);
         UpdateRemindButton();
     }
 
@@ -902,7 +911,30 @@ public partial class GuideView : UserControl, IPage
         else { NowList.ItemsSource = null; RecomputeBlocks(); }
     }
 
-    void BuildList()
+    bool _refreshingList;
+
+    /// <summary>The list changed while you're looking at it (a programme ended, say): the new one, scrolled to the same place.</summary>
+    void ReplaceKeepingPlace(List<NowItem> items)
+    {
+        var same = NowItem.Same(items, NowList.SelectedItem as NowItem, _mode == "now");
+        bool typing = NowList.IsKeyboardFocusWithin;
+        var at = NowList.Scroll?.Offset ?? default;
+        bool follow = NowList.AutoScrollToSelectedItem;
+        _refreshingList = true;
+        try
+        {
+            NowList.AutoScrollToSelectedItem = false;
+            NowList.ItemsSource = items;
+            NowList.SelectedItem = same;
+            NowList.UpdateLayout();
+            if (NowList.Scroll != null) NowList.Scroll.Offset = at;
+            if (typing && !((same == null ? null : NowList.ContainerFromItem(same))?.Focus() ?? false)) NowList.Focus();
+        }
+        finally { _refreshingList = false; NowList.AutoScrollToSelectedItem = follow; }
+    }
+
+    /// <param name="refresh">The same list brought up to date (the clock, a new guide, a reminder): your place in it is kept.</param>
+    void BuildList(bool refresh = false)
     {
         if (_mode == "grid" || NowList == null) return;
         var epg = DataService.Instance.Epg;
@@ -1004,7 +1036,8 @@ public partial class GuideView : UserControl, IPage
             ListSub.Text = $"{catName}  ·  {start:HH:mm} – {end:HH:mm}  ·  {items.Count:N0} programmes";
         }
 
-        NowList.ItemsSource = items;
+        if (!refresh) NowList.ItemsSource = items;
+        else if (!NowItem.UpdateInPlace(NowList.ItemsSource as List<NowItem>, items)) ReplaceKeepingPlace(items);
         bool empty = items.Count == 0;
         ListEmpty.IsVisible = empty;
         if (empty && epg.MatchedChannels > 0 && emptyTitle != null)
@@ -1023,7 +1056,7 @@ public partial class GuideView : UserControl, IPage
 
     void NowList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (NowList.SelectedItem is not NowItem it) return;
+        if (_refreshingList || NowList.SelectedItem is not NowItem it) return;
         // Selecting a line previews that channel (via the normal selection) and shows the programme.
         if (!ReferenceEquals(ChannelList.SelectedItem, it.Row)) ChannelList.SelectedItem = it.Row;
         ShowHero(it.Row, it.Programme);

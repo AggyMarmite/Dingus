@@ -263,7 +263,7 @@
                                             <TextBlock Text="{Binding Title}" FontSize="14" TextTrimming="CharacterEllipsis"/>
                                         </DockPanel>
                                         <TextBlock Text="{Binding Genre}" FontSize="11" Classes="muted" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
-                                        <ProgressBar Classes="thin" Value="{Binding Progress, Mode=OneTime}" Height="3" Margin="0,6,0,0" MaxWidth="420"
+                                        <ProgressBar Classes="thin" Value="{Binding Progress, Mode=OneWay}" Height="3" Margin="0,6,0,0" MaxWidth="420"
                                                      HorizontalAlignment="Stretch" IsVisible="{Binding IsLive}"/>
                                     </StackPanel>
                                 </Grid>

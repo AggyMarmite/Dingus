@@ -50,7 +50,11 @@ public static class Tmdb
         Dictionary<string, string> _map;
         readonly object _lock = new();
         Timer _save;
-        public Store(string name) { _file = name; }
+        readonly Func<string, bool> _soft;
+        /// <param name="soft">Which answers may change soon ("none found", a score from a handful of votes): asked for again
+        /// after a week, so a new film gets its logo and rating once there is one.</param>
+        public Store(string name, Func<string, bool> soft) { _file = name; _soft = soft; }
+        static int Today => (int)(DateTime.UtcNow - DateTime.UnixEpoch).TotalDays;
         string FilePath => Path.Combine(Dir, _file);
         void Load()
         {
@@ -58,21 +62,34 @@ public static class Tmdb
             try { _map = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(FilePath)) ?? new(); }
             catch { _map = new(); }
             // Once: forget what was looked up before the search learned "(US)"-style endings and which country's version
-            // to pick, so every title is looked up afresh (as it comes on screen) and none keeps a wrong match.
-            var marker = FilePath + ".retried-2";
+            // to pick (and, since, stopped cutting "Dune: Part Two" down to "Part Two"), so every title is looked up afresh
+            // (as it comes on screen) and none keeps a wrong match.
+            var marker = FilePath + ".retried-3";
             if (!File.Exists(marker))
             {
                 _map.Clear();
                 try { File.WriteAllText(FilePath, "{}"); File.WriteAllText(marker, ""); } catch { } // (the file too, before the marker)
             }
         }
+        /// <summary>The kept answer, however old.</summary>
         public bool TryGet(string k, out string v) { lock (_lock) { Load(); return _map.TryGetValue(k, out v); } }
+        /// <summary>The kept answer, unless it's one that's due to be asked for again.</summary>
+        public bool TryGetFresh(string k, out string v)
+        {
+            lock (_lock)
+            {
+                Load();
+                if (!_map.TryGetValue(k, out v)) return false;
+                return !_soft(v) || (_map.TryGetValue("@" + k, out var d) && int.TryParse(d, out var day) && Today - day < 7);
+            }
+        }
         public void Set(string k, string v)
         {
             lock (_lock)
             {
                 Load();
                 _map[k] = v ?? "";
+                if (_soft(_map[k])) _map["@" + k] = Today.ToString(); else _map.Remove("@" + k);
                 _save ??= new Timer(_ => Flush(), null, 2000, Timeout.Infinite);
             }
         }
@@ -84,7 +101,9 @@ public static class Tmdb
         }
     }
 
-    static readonly Store Logos = new("logos.json"), Backdrops = new("backdrops.json"), Ids = new("ids.json"), Rating = new("ratings.json");
+    static bool None(string v) => v.Length == 0;
+    static readonly Store Logos = new("logos.json", None), Backdrops = new("backdrops.json", None), Ids = new("ids.json", None),
+        Rating = new("ratings.json", v => ParseRatings(v) is not { Votes: >= 50 });
 
     static string KeyFor(bool tv, string id) => (tv ? "tv:" : "movie:") + id;
 
@@ -111,7 +130,7 @@ public static class Tmdb
     {
         if (!string.IsNullOrWhiteSpace(known) && known != "0" && known.All(char.IsDigit)) return known;
         var k = KeyFor(tv, itemId);
-        if (Ids.TryGet(k, out var kept)) return kept.Length > 0 ? kept : null;
+        if (Ids.TryGetFresh(k, out var kept)) return kept.Length > 0 ? kept : null;
         if (!Enabled) return null;
         var name = SearchName(title);
         int y = YearOf(year);
@@ -173,8 +192,8 @@ public static class Tmdb
     public static async Task<(string Logo, string Backdrop)> ImagesAsync(bool tv, string itemId, string title, string year, string tmdbId, CancellationToken ct = default)
     {
         var k = KeyFor(tv, itemId);
-        if (Logos.TryGet(k, out var l) && Backdrops.TryGet(k, out var b)) return (l.Length > 0 ? l : null, b.Length > 0 ? b : null);
-        if (!Enabled) return (null, null);
+        if (Logos.TryGetFresh(k, out var l) && Backdrops.TryGetFresh(k, out var b)) return (l.Length > 0 ? l : null, b.Length > 0 ? b : null);
+        if (!Enabled) return (CachedLogo(tv, itemId), CachedBackdrop(tv, itemId));
         try
         {
             var id = await IdForAsync(tv, itemId, title, year, tmdbId, ct);
@@ -200,13 +219,13 @@ public static class Tmdb
             return (logo, back);
         }
         catch (OperationCanceledException) { throw; }
-        catch (Exception ex) { Log.Error(ex); return (null, null); } // not kept: tried again another time
+        catch (Exception ex) { Log.Error(ex); return (CachedLogo(tv, itemId), CachedBackdrop(tv, itemId)); } // not kept: tried again another time
     }
 
     // ------------------------------------------------------------------ ratings
 
     /// <summary>Whether a title's ratings have been looked up (found or not) – false after a failed lookup, so it's tried again.</summary>
-    public static bool RatingsKnown(bool tv, string itemId) => Rating.TryGet(KeyFor(tv, itemId), out _);
+    public static bool RatingsKnown(bool tv, string itemId) => Rating.TryGetFresh(KeyFor(tv, itemId), out _);
 
     /// <summary>The UK certificate and score if already known (no network).</summary>
     public static Ratings CachedRatings(bool tv, string itemId) => Rating.TryGet(KeyFor(tv, itemId), out var v) ? ParseRatings(v) : null;
@@ -224,8 +243,8 @@ public static class Tmdb
     public static async Task<Ratings> RatingsAsync(bool tv, string itemId, string title, string year, string tmdbId, CancellationToken ct = default)
     {
         var k = KeyFor(tv, itemId);
-        if (Rating.TryGet(k, out var kept)) return ParseRatings(kept);
-        if (!Enabled) return null;
+        if (Rating.TryGetFresh(k, out var kept)) return ParseRatings(kept);
+        if (!Enabled) return CachedRatings(tv, itemId);
         try
         {
             var id = await IdForAsync(tv, itemId, title, year, tmdbId, ct);

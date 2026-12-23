@@ -311,12 +311,24 @@ public static class RecordUi
 
     public static bool IsRecording(GuideRow row, Programme p) => row != null && p != null && RecordingService.IsScheduled(row.Channel.Id, p.Start);
 
+    /// <summary>The recording the player's Record button would stop: of the programme on now, or of the channel for a set time.</summary>
+    public static Recording RecordingNow(GuideRow row, Programme p, DateTime now) => row == null ? null
+        : (p == null ? null : RecordingService.Find(row.Channel.Id, p.Start)) ?? RecordingService.OnNow(row.Channel.Id, now);
+
     /// <summary>The player's Record button: the programme on now, to its end (or an hour if there's no guide).</summary>
     public static void RecordNow(GuideRow row)
     {
         if (row == null) return;
         var now = DateTime.Now;
         var p = DataService.Instance.Epg.At(MainWindow.Instance?.EpgIdForRow(row), now);
+        // Already recording it: stop. (Without a guide each press used to start another recording of the same channel.)
+        if (RecordingNow(row, p, now) is { } active)
+        {
+            bool running = active.IsActive;
+            RecordingService.Cancel(active);
+            MainWindow.Instance?.ShowToast(running ? $"Stopped recording {active.Title}" : $"Recording cancelled: {active.Title}");
+            return;
+        }
         if (p != null) { ToggleProgramme(row, p); return; }
         var r = RecordingService.Schedule(row.Channel.Id, row.DisplayName, row.DisplayName, now, now.AddHours(1));
         Announce(r, "Recording the next hour (no guide information for this channel).");

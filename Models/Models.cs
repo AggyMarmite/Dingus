@@ -285,6 +285,8 @@ public class Reminder
     public string Title { get; set; }
     public DateTime Start { get; set; }
     public DateTime End { get; set; }
+    /// <summary>The followed teams it was set by itself for ("Remind me before every game"); null = you set it.</summary>
+    public List<string> Teams { get; set; }
 }
 
 public class AccountInfo
@@ -312,6 +314,8 @@ public class VodItem
     public string SeriesId { get; set; }
     /// <summary>Builds the next episode, or null when this is the last one.</summary>
     public Func<VodItem> Next { get; set; }
+    /// <summary>A download from a playlist that isn't the one in use (its ids mean something else in this one).</summary>
+    public bool OtherPlaylist { get; set; }
     public string NextLabel { get; set; }
     /// <summary>File type (mp4/mkv…) – lets "Continue watching" rebuild the address without storing your login.</summary>
     public string Ext { get; set; }

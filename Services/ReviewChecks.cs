@@ -29,6 +29,19 @@ public static class ReviewChecks
         {
             await Check("rewind buffer once it's full", () => Task.Run(TimeshiftSession.SelfTest));
             await Check("damaged settings file", () => Task.Run(() => Settings(dir)));
+            await Check("tidy titles", () => Task.FromResult(TitleNames()));
+            await Check("films that stop early", () => Task.FromResult(StopsEarly()));
+            await Check("the next episode", () => Task.FromResult(NextEpisode()));
+            await Check("team names inside others", () => Task.FromResult(TeamNames()));
+            await Check("undoing one merge of several", () => Task.FromResult(Merges()));
+            await Check("logins with odd characters", () => Task.FromResult(OddLogins()));
+            await Check("names with quotes in an M3U", () => Task.FromResult(QuotedNames()));
+            await Check("damaged history file", () => Task.FromResult(DamagedFile(dir)));
+            await Check("sport further ahead in the guide", () => Task.Run(() => FarAhead(dir)));
+            await Check("pictures that didn't load", () => Pictures());
+            await Check("reminders for a team you stop following", () => Task.FromResult(Unfollow()));
+            await Check("VPN dropping", Vpn.SelfTestAsync);
+            await Check("the VPN key's file", () => Task.FromResult(PrivateFile(dir)));
             using var web = new Web();
             await Check("refresh with a part missing", () => Lists(web));
             await Check("download that goes silent", () => Silent(web));
@@ -54,6 +67,165 @@ public static class ReviewChecks
         SettingsStore.Write(f, back);
         if (SettingsStore.Read(f) is not { Recovered: false, Settings.Volume: 41 }) return "it didn't save again afterwards";
         return File.Exists(f + ".damaged") ? null : "the damaged file wasn't put aside";
+    }
+
+    static string TitleNames()
+    {
+        foreach (var (raw, want) in new[]
+                 {
+                     ("EN | The Long Journey (2021) 4K", "The Long Journey"), ("Dune: Part Two (2024)", "Dune: Part Two"), ("Thor: Ragnarok", "Thor: Ragnarok"),
+                     ("Ant-Man", "Ant-Man"), ("WALL-E", "WALL-E"), ("Non-Stop (2014)", "Non-Stop"), ("NCIS: Los Angeles", "NCIS: Los Angeles"), ("CSI: Miami", "CSI: Miami"),
+                     ("NCIS - Los Angeles", "NCIS - Los Angeles"), ("SAS: Rogue Heroes", "SAS: Rogue Heroes"), ("IT: Chapter Two", "IT: Chapter Two"), ("It: Chapter Two (2019)", "It: Chapter Two"),
+                     ("EN: Dune: Part Two", "Dune: Part Two"), ("UK - Luther", "Luther"), ("EN - Ant-Man (2015) HD", "Ant-Man"), ("|FR| Amélie", "Amélie"), ("[EN] Heat (1995) [4K]", "Heat"),
+                     ("4K | UK | Heat", "Heat"), ("NF - Dark", "Dark"), ("Us (2019)", "Us"), ("HD", "HD"), ("(2012)", "(2012)"), ("The Sub", "The Sub"), ("[REC]", "[REC]"), ("X-Men", "X-Men"),
+                 })
+            if (Titles.Clean(raw) is var got && got != want) return $"“{raw}” became “{got}”, not “{want}”";
+        return null;
+    }
+
+    static string StopsEarly()
+    {
+        var e = new VodEnd();
+        const long hour = 3_600_000;
+        if (e.Dropped(hour * 95 / 100, hour)) return "the credits counted as cut off";
+        if (e.Dropped(0, 0)) return "one of unknown length counted as cut off";
+        if (!e.Dropped(hour / 3, hour)) return "stopping a third of the way through counted as the end";
+        if (!e.Dropped(hour / 2, hour)) return "a second drop, further on, counted as the end";
+        if (e.Dropped(hour / 2 + 2000, hour)) return "a file that ends there would be opened again for ever";
+        e.Reset();
+        return e.Dropped(hour / 2, hour) ? null : "a new title remembered the last one's drops";
+    }
+
+    static string NextEpisode()
+    {
+        var s = new Series { Id = "s1", Name = "A Show", Plot = "About it" };
+        Episode E(int season, int n) => new() { Id = $"{season}-{n}", Season = season, Number = n, Title = $"Ep {n}", Url = $"http://x/{season}-{n}" };
+        var list = Episodes.InOrder(new[] { E(0, 1), E(2, 1), E(1, 2), E(1, 1) });
+        if (string.Join(" ", list.Select(e => e.Id)) != "1-1 1-2 2-1 0-1") return "out of order: " + string.Join(" ", list.Select(e => e.Id));
+        var item = new VodItem { Kind = "episode", ItemId = "1-2", SeriesId = "s1" };
+        if (!Episodes.Link(item, list, s) || item.Next?.Invoke()?.ItemId != "2-1" || item.Plot != "About it") return "the next one wasn't linked";
+        var last = new VodItem { Kind = "episode", ItemId = "0-1", SeriesId = "s1" };
+        return Episodes.Link(last, list, s) && last.Next == null ? null : "the last one has a next";
+    }
+
+    static string TeamNames()
+    {
+        foreach (var (team, text, want) in new[]
+                 {
+                     ("Inter", "Inter Miami v LA Galaxy", false), ("Inter", "Inter v Juventus", true), ("Inter", "Inter Milan v Roma", true), ("Milan", "Inter Milan v Roma", false),
+                     ("Milan", "Inter Milan v AC Milan", true), ("AC Milan", "Milan v Roma", true), ("Inter Miami", "Inter Miami v LA Galaxy", true), ("Rangers", "Queens Park Rangers v Hull", false),
+                     ("Rangers", "Celtic v Rangers", true), ("Nottingham Forest", "Forest Green Rovers v Barrow", false), ("Man Utd", "Manchester United v Leeds", true), ("Madrid", "Atletico Madrid v Getafe", true),
+                 })
+            if (Events.Matches(Events.Norm(text), Events.Parse(team)) != want) return $"“{team}” {(want ? "didn't find" : "found")} “{text}”";
+        return null;
+    }
+
+    static string Merges()
+    {
+        var all = new HashSet<string> { "a", "a2", "b", "c" };
+        var m = new Dictionary<string, string> { ["c"] = "a" };          // C into A
+        DataService.MergeInto(m, new[] { "a", "a2", "c" }, "b", all);     // then A (with its match A2) into B
+        if (m.GetValueOrDefault("a") != "b" || m.GetValueOrDefault("a2") != "b") return "A didn't go into B";
+        m.Remove("a"); m.Remove("a2");                                    // undone
+        return m.Count == 1 && m["c"] == "a" ? null : "undoing A → B left C in B";
+    }
+
+    static string OddLogins()
+    {
+        var x = new XtreamClient("http://h:80", "me@home", "p#a/s?s%");
+        var url = x.MovieUrl(new Movie { Id = "5", Ext = "mkv" });
+        if (url != "http://h/movie/me@home/p%23a%2Fs%3Fs%25/5.mkv" && url != "http://h:80/movie/me@home/p%23a%2Fs%3Fs%25/5.mkv") return url;
+        var plain = new XtreamClient("http://h:8080", "user1", "Pa.ss-_!~*'()$&+,;=:9").LiveUrl(new Channel { Id = "7" }, false);
+        return plain == "http://h:8080/live/user1/Pa.ss-_!~*'()$&+,;=:9/7.ts" ? null : "an ordinary login was changed: " + plain;
+    }
+
+    static string QuotedNames()
+    {
+        foreach (var (line, want) in new[]
+                 {
+                     ("#EXTINF:-1 tvg-id=\"a\" group-title=\"Films\",The \"Big\" One", "The \"Big\" One"), ("#EXTINF:-1 group-title=\"A, B\",News, Weather", "News, Weather"),
+                     ("#EXTINF:-1,Plain", "Plain"), ("#EXTINF:-1 tvg-name=\"24\" TV\" group-title=\"X\",Shop 24", "Shop 24"),
+                 })
+        {
+            var got = M3uParser.Parse(new StringReader("#EXTM3U\n" + line + "\nhttp://x/1.ts\n")).Channels.FirstOrDefault()?.Name;
+            if (got != want) return $"{line} was named “{got}”";
+        }
+        return null;
+    }
+
+    static string DamagedFile(string dir)
+    {
+        var f = Path.Combine(dir, "history.json");
+        var h = new HistoryData();
+        h.RecentChannels = new() { "one" };
+        JsonFile.Write(f, h);
+        h.RecentChannels.Insert(0, "two");
+        JsonFile.Write(f, h);
+        File.WriteAllText(f, "{\"RecentCh");
+        var (back, recovered) = JsonFile.Read<HistoryData>(f);
+        if (!recovered || back?.RecentChannels?.Count != 1) return "the copy from the save before wasn't used";
+        return JsonFile.Read<HistoryData>(Path.Combine(dir, "none.json")) is { Value: null, Recovered: false } ? null : "a file that isn't there gave something";
+    }
+
+    static string FarAhead(string dir)
+    {
+        var f = Path.Combine(dir, "far.xml");
+        string P(double days, string title, string cat)
+        {
+            var t = DateTime.UtcNow.AddDays(days);
+            return $"<programme start=\"{t:yyyyMMddHHmmss} +0000\" stop=\"{t.AddHours(2):yyyyMMddHHmmss} +0000\" channel=\"s.uk\"><title>{title}</title><category>{cat}</category></programme>";
+        }
+        File.WriteAllText(f, "<?xml version=\"1.0\"?><tv><channel id=\"s.uk\"><display-name>Sport One</display-name></channel>"
+            + P(1, "Morning Chat", "Talk") + P(6, "Late Chat", "Talk") + P(6.5, "Rovers v United", "Football") + P(20, "Rovers v City", "Football") + "</tv>");
+        var ch = new Channel { Id = "1", Name = "Sport One", EpgId = "s.uk" };
+        var epg = EpgService.Parse(f, new List<Channel> { ch }, 0);
+        var got = string.Join(", ", (epg.Get("1") ?? new()).Select(p => p.Title));
+        return got == "Morning Chat, Rovers v United" ? null : "it kept: " + got;
+    }
+
+    static async Task<string> Pictures()
+    {
+        const string gone = "http://127.0.0.1:1/dingus-selftest.png"; // (nothing answers there: a connection problem)
+        if (await ImageFiles.EnsureAsync(gone) != null) return "it found a picture where there isn't one";
+        if (!ImageFiles.HasFailed(gone) || !ImageFiles.WorthRetrying(gone)) return "a connection problem was taken as the picture being gone";
+        ImageFiles.Failed(gone, lasting: true);
+        if (ImageFiles.WorthRetrying(gone)) return "a picture that's gone would be asked for over and over";
+        ImageFiles.ForgetFailures();
+        return ImageFiles.HasFailed(gone) ? "it still counted as failed" : null;
+    }
+
+    /// <summary>Only you (and the system) can read it, it can be written again, and what's in it is what was written.</summary>
+    static string PrivateFile(string dir)
+    {
+        var f = Path.Combine(dir, "key.conf");
+        for (int go = 1; go <= 2; go++)
+        {
+#if LINUX
+            LinuxVpn.WritePrivately(f, "key " + go);
+            if (File.GetUnixFileMode(f) != (UnixFileMode.UserRead | UnixFileMode.UserWrite)) return "others could read it: " + File.GetUnixFileMode(f);
+#else
+            WindowsVpn.WritePrivately(f, "key " + go);
+            var rules = new FileInfo(f).GetAccessControl().GetAccessRules(true, true, typeof(System.Security.Principal.SecurityIdentifier));
+            var me = System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value;
+            foreach (System.Security.AccessControl.FileSystemAccessRule r in rules)
+                if (r.IdentityReference.Value is var who && who != me && who != "S-1-5-18" && who != "S-1-5-32-544") return "someone else can open it: " + who;
+            if (rules.Count == 0) return "nobody can open it";
+#endif
+            if (File.ReadAllText(f) != "key " + go) return "it wasn't what was written";
+        }
+        return null;
+    }
+
+    static string Unfollow()
+    {
+        var p = new Programme { Title = "Testville v Otherton", Start = DateTime.Now.AddDays(1), End = DateTime.Now.AddDays(1).AddHours(2) };
+        ReminderService.Toggle("selftest-1", "One", p, new List<string> { "Testville" });
+        ReminderService.Toggle("selftest-2", "Two", p, new List<string> { "Testville", "Otherton" });
+        ReminderService.Toggle("selftest-3", "Three", p);
+        ReminderService.RemoveForTeam("Testville");
+        bool one = ReminderService.Has("selftest-1", p.Start), two = ReminderService.Has("selftest-2", p.Start), three = ReminderService.Has("selftest-3", p.Start);
+        foreach (var (id, on) in new[] { ("selftest-1", one), ("selftest-2", two), ("selftest-3", three) }) if (on) ReminderService.Toggle(id, "", p);
+        return !one && two && three ? null : $"left: only its own {one}, shared with another team {two}, set by hand {three}";
     }
 
     static async Task<string> Lists(Web web)

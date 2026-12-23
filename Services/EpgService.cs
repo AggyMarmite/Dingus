@@ -138,6 +138,9 @@ public static class EpgService
     public const int PastDays = 3;
     /// <summary>How far ahead the guide keeps programmes (the guide lets you look ~2 days ahead).</summary>
     const int FutureHours = 54;
+    /// <summary>Further ahead only sport is kept (for Events and your teams' reminders): the whole guide that far would take
+    /// several times the memory.</summary>
+    const int SportDays = Events.Days;
     /// <summary>Descriptions longer than this are cut – the guide only shows two lines anyway.</summary>
     const int MaxDesc = 600;
 
@@ -408,7 +411,7 @@ public static class EpgService
         return data;
     }
 
-    const string CacheMagic = "DingusGuide3"; // 3: smarter matching (re-match guides saved by older versions)
+    const string CacheMagic = "DingusGuide4"; // 4: sport kept further ahead (guides saved by older versions are read again)
 
     static string CacheKey(string path, IReadOnlyList<Channel> channels, int shiftMinutes, IReadOnlyDictionary<string, string> overrides)
     {
@@ -560,6 +563,7 @@ public static class EpgService
         var now = DateTime.Now;
         var minT = now.AddHours(-6);
         var maxT = now.AddHours(FutureHours);
+        var sportMaxT = now.AddDays(SportDays);
         // The same titles ("News", "Live Premier League", …) repeat thousands of times – keep one copy of each.
         var pool = new Dictionary<string, string>(StringComparer.Ordinal);
         // Channels with catch-up keep their past programmes for the whole catch-up window (max 7 days).
@@ -612,11 +616,12 @@ public static class EpgService
                         }
                         var start = ParseTime(reader.GetAttribute("start"), shiftMinutes);
                         var stop = ParseTime(reader.GetAttribute("stop"), shiftMinutes);
-                        if (start == null || stop == null || stop <= start || start >= maxT) { reader.Skip(); continue; }
+                        if (start == null || stop == null || stop <= start || start >= sportMaxT) { reader.Skip(); continue; }
                         if (stop <= minT && (maxArchive == 0 || start < archiveMinT || !KeepsPast(targets, start.Value, now)))
                         { reader.Skip(); continue; }
 
                         var el = (XElement)XNode.ReadFrom(reader);
+                        if (start >= maxT && !IsGame(el, targets)) continue;
                         var p = new Programme
                         {
                             Start = start.Value,
@@ -674,6 +679,13 @@ public static class EpgService
         foreach (var list in data.ByChannel.Values) list.TrimExcess();
         store.Seal();
         return data;
+    }
+
+    /// <summary>A game or other sport, by its category or title (see <see cref="Events"/>).</summary>
+    static bool IsGame(XElement el, List<Channel> on)
+    {
+        var p = new Programme { Title = el.Element("title")?.Value.Trim() ?? "", Genre = el.Element("category")?.Value.Trim() };
+        return Events.FindMatchup(p.Title) != null || Genres.IsSport(p, on.Count > 0 ? on[0].Name : null);
     }
 
     static Programme Shifted(Programme p, int minutes) => new()

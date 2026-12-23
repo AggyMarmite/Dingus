@@ -118,8 +118,10 @@ public partial class MainWindow : Window
         var updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
         updateTimer.Tick += async (_, _) =>
         {
-            if (_playerMode || OwnedWindows.Count > 0) { updateTimer.Interval = TimeSpan.FromMinutes(10); return; }
-            updateTimer.Stop();
+            if (SelfTest.Dir != null) return;
+            if (_playerMode || OwnedWindows.Count > 0 || WindowState == WindowState.Minimized || RecordingService.ActiveCount > 0) { updateTimer.Interval = TimeSpan.FromMinutes(10); return; }
+            // Then every hour: Dingus can be left open for days. (It only really asks once a day.)
+            updateTimer.Interval = TimeSpan.FromHours(1);
             await Updater.CheckAsync(this, manual: false);
         };
         updateTimer.Start();
@@ -1168,6 +1170,16 @@ public partial class MainWindow : Window
         Motion.FadeOut(PauseScreen, ms: 200);
     }
 
+    /// <summary>Started from Home or Downloads, which don't have the show's list: the next episode is found meanwhile.</summary>
+    async void AddNextEpisode(VodItem item)
+    {
+        bool local = item.Url?.StartsWith("file:") == true;
+        if (!await Episodes.AddNextAsync(item, replace: local) || !ReferenceEquals(_vod, item) || !_playerMode || _mini) return;
+        NextEpisodeButton.Visibility = item.Next != null ? Visibility.Visible : Visibility.Collapsed;
+        NextEpisodeButton.ToolTip = item.NextLabel;
+        UpdateChromeText();
+    }
+
     void Skip_Click(object sender, RoutedEventArgs e) => DoSkip();
 
     void DoSkip()
@@ -1178,7 +1190,8 @@ public partial class MainWindow : Window
         _skip = null;
         _skipShownUtc = DateTime.MinValue;
         if (sk.PlaysNext) { PlayNextEpisodeNow(); return; }
-        if (sk.ToMs < 0) { _svc?.SeekTo(Math.Max(0, _lastVodLen - 1000)); return; }
+        if (sk.ToMs < 0) { _lastVodTime = Math.Max(0, _lastVodLen - 1000); _svc?.SeekTo(_lastVodTime); return; } // (you went to the end: it wasn't cut off)
+        _lastVodTime = sk.ToMs;
         _svc?.SeekTo(sk.ToMs);
     }
 
@@ -1212,6 +1225,8 @@ public partial class MainWindow : Window
         _nowLive = false;
         _nowChannel = null;
         _vod = item;
+        _vodEnd.Reset();
+        AddNextEpisode(item);
         StartExtras(item);
         _currentUrl = item.Url;
         _lastVodTime = start;
@@ -2378,9 +2393,18 @@ public partial class MainWindow : Window
         if (len > 0) HistoryStore.UpdateProgress(_vod, t, len);
     }
 
+    readonly VodEnd _vodEnd = new();
+
     void OnVodEnded()
     {
         if (_vod == null) { ExitPlayer(); return; }
+        // Stopped well before the end: the connection dropped, so it's opened again from there (your place is kept).
+        if (_vod.ResumeKey != null && _currentUrl?.StartsWith("file:") == false && _vodEnd.Dropped(_lastVodTime, _lastVodLen))
+        {
+            Log.Info($"Film or episode cut off at {_lastVodTime / 1000} s of {_lastVodLen / 1000} s: opening it again");
+            Reconnect();
+            return;
+        }
         HistoryStore.UpdateProgress(_vod, _lastVodLen, _lastVodLen, ended: true);
         var next = _vod.Next?.Invoke();
         if (next == null) { _vod = null; ExitPlayer(); return; }
@@ -2774,6 +2798,7 @@ public partial class MainWindow : Window
 
     void Seek_MouseUp(object sender, MouseButtonEventArgs e)
     {
+        if (_vod != null) _lastVodTime = (long)SeekSlider.Value;
         _svc?.SeekTo((long)SeekSlider.Value);
         _seeking = false;
     }

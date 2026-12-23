@@ -94,6 +94,16 @@ public static class TitleRows
         return (Titles.Clean(name), cards);
     }
 
+    /// <summary>What the rows were made from: the playlist's films and shows, and which categories are hidden or locked.
+    /// Rows made from anything else are out of date.</summary>
+    public static string Stamp()
+    {
+        var ds = DataService.Instance;
+        var d = ds.Catalog;
+        string Hidden(string kind) => string.Join(",", ds.HiddenSet(kind).OrderBy(x => x, StringComparer.Ordinal));
+        return $"{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(d)}|{d.Movies.Count}|{d.Series.Count}|{Hidden("vod")}|{Hidden("series")}";
+    }
+
     /// <summary>Someone's films and shows that are in the playlist (newest first). Off the UI thread.</summary>
     public static async Task<(List<Movie> Films, List<Series> Shows)> PersonAsync(string personId)
     {
@@ -142,7 +152,7 @@ public static class TitleRows
         {
             if (p.HasAge || p.HasScore) continue;
             var known = Tmdb.CachedRatings(tv, p.Id);
-            if (known != null) { p.Age = known.Age; p.Score = Tmdb.ScoreText(known); continue; }
+            if (known != null) { p.Age = known.Age; p.Score = Tmdb.ScoreText(known); if (Tmdb.RatingsKnown(tv, p.Id)) continue; }
             if (!Tmdb.Enabled) continue;
             var askKey = (tv ? "t:" : "m:") + p.Id;
             lock (Asked) if (!Asked.Add(askKey)) continue;

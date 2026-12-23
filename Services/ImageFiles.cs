@@ -1,3 +1,4 @@
+using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -16,6 +17,36 @@ public static class ImageFiles
 
     public static string PathFor(string url) =>
         Path.Combine(AppPaths.ImageCache, Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(url))));
+
+    // ------------------------------------------------------------------ ones that didn't work
+
+    static readonly Dictionary<string, (DateTime Until, bool Lasting)> Bad = new();
+
+    /// <summary>A picture that didn't work isn't asked for again straight away: a minute when it was the connection (a VPN
+    /// switching, Wi-Fi dropping), six hours when it's the picture itself (gone, or a kind that can't be shown).</summary>
+    public static void Failed(string url, bool lasting)
+    {
+        lock (Bad) Bad[url] = (DateTime.UtcNow + (lasting ? TimeSpan.FromHours(6) : TimeSpan.FromSeconds(60)), lasting);
+    }
+
+    public static bool HasFailed(string url)
+    {
+        lock (Bad)
+        {
+            if (!Bad.TryGetValue(url, out var b)) return false;
+            if (DateTime.UtcNow < b.Until) return true;
+            Bad.Remove(url);
+            return false;
+        }
+    }
+
+    /// <summary>It was the connection, so it's worth trying again while it's still on screen.</summary>
+    public static bool WorthRetrying(string url) { lock (Bad) return Bad.TryGetValue(url, out var b) && !b.Lasting; }
+
+    public static void ForgetFailures() { lock (Bad) Bad.Clear(); }
+
+    /// <summary>How long to wait before the nth try for a picture still on screen (0 = no more).</summary>
+    public static TimeSpan RetryAfter(int n) => n switch { 0 => TimeSpan.FromSeconds(61), 1 => TimeSpan.FromMinutes(3), 2 => TimeSpan.FromMinutes(10), _ => TimeSpan.Zero };
 
     /// <summary>The picture's file in the cache (downloading it first if needed), or null if it couldn't be fetched.</summary>
     public static Task<string> EnsureAsync(string url)
@@ -40,14 +71,19 @@ public static class ImageFiles
             if (File.Exists(path)) return path;
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             var bytes = await Http.Client.GetByteArrayAsync(url, cts.Token).ConfigureAwait(false);
-            if (bytes.Length < 32) return null;
+            if (bytes.Length < 32) { Failed(url, lasting: true); return null; }
             var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             await File.WriteAllBytesAsync(tmp, bytes).ConfigureAwait(false);
             try { File.Move(tmp, path, true); }
             catch (IOException) when (File.Exists(path)) { try { File.Delete(tmp); } catch { } } // someone else's copy is there
             return path;
         }
-        catch { return null; }
+        catch (Exception ex)
+        {
+            // (The server says it isn't there: no use asking again for a while. Anything else is the connection.)
+            Failed(url, lasting: ex is HttpRequestException { StatusCode: >= System.Net.HttpStatusCode.BadRequest and < System.Net.HttpStatusCode.InternalServerError });
+            return null;
+        }
         finally { Gate.Release(); }
     }
 }

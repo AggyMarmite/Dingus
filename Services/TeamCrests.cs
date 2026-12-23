@@ -36,6 +36,7 @@ public static class TeamCrests
     static readonly HttpClient Client = MakeClient();
     static Dictionary<string, Crest> _index = new();
     static Task _loading;
+    static DateTime? _tryAgainUtc;
     static readonly object Gate = new();
 
     static string FilePath => Path.Combine(AppPaths.Root, "team-crests.json");
@@ -55,12 +56,18 @@ public static class TeamCrests
     /// <summary>Loads the crests (from disk, or ESPN when that's over a week old). Safe to call often.</summary>
     public static Task EnsureLoadedAsync()
     {
-        lock (Gate) return _loading ??= Task.Run(LoadAsync);
+        lock (Gate)
+        {
+            // (It couldn't get them all last time – no connection, say: worth another go after a while.)
+            if (_loading is { IsCompleted: true } && _tryAgainUtc is { } t && DateTime.UtcNow >= t) _loading = null;
+            return _loading ??= Task.Run(LoadAsync);
+        }
     }
 
     static async Task LoadAsync()
     {
         CacheFile cache = null;
+        _tryAgainUtc = null;
         try
         {
             if (File.Exists(FilePath)) cache = JsonSerializer.Deserialize<CacheFile>(File.ReadAllText(FilePath));
@@ -80,10 +87,13 @@ public static class TeamCrests
             }));
             foreach (var l in lists) all.AddRange(l);
         }
+        if (failed > 0) _tryAgainUtc = DateTime.UtcNow.AddMinutes(5);
         if (all.Count == 0) { Log.Info("Team crests: none fetched (" + (Problem ?? "no teams") + ")"); return; }
         if (failed == 0) Problem = null;
+        else if (cache != null) all.AddRange(cache.Teams.Where(t => !all.Any(a => a.Logo == t.Logo))); // (leagues it couldn't get keep what was known)
         Use(all);
-        try { File.WriteAllText(FilePath, JsonSerializer.Serialize(new CacheFile { FetchedUtc = DateTime.UtcNow, Teams = all })); }
+        // (Not all of them: asked again next time rather than in a week.)
+        try { File.WriteAllText(FilePath, JsonSerializer.Serialize(new CacheFile { FetchedUtc = failed == 0 ? DateTime.UtcNow : DateTime.UtcNow.AddDays(-8), Teams = all })); }
         catch (Exception ex) { Log.Error(ex); }
     }
 

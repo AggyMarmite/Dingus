@@ -1,4 +1,3 @@
-using System.Text.Json;
 #if LINUX
 using Avalonia.Threading;
 #else
@@ -35,13 +34,7 @@ public static class HistoryStore
     {
         SaveNow();
         _file = playlistId == null ? null : Path.Combine(AppPaths.PlaylistDir(playlistId), "history.json");
-        _data = new HistoryData();
-        try
-        {
-            if (_file != null && File.Exists(_file))
-                _data = JsonSerializer.Deserialize<HistoryData>(File.ReadAllText(_file)) ?? new HistoryData();
-        }
-        catch (Exception ex) { Log.Error(ex); _data = new HistoryData(); }
+        _data = (_file == null ? null : JsonFile.Read<HistoryData>(_file).Value) ?? new HistoryData();
         _data.RecentChannels ??= new();
         _data.Resume ??= new();
         _data.MyList ??= new();
@@ -149,12 +142,7 @@ public static class HistoryStore
     {
         SaveTimer.Stop();
         if (_file == null) return;
-        try
-        {
-            var tmp = _file + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(_data));
-            File.Move(tmp, _file, true);
-        }
+        try { JsonFile.Write(_file, _data); }
         catch (Exception ex) { Log.Error(ex); }
     }
 }

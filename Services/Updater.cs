@@ -91,6 +91,9 @@ public static partial class Updater
         return new Release(v, tag, notes, url, size, page);
     }
 
+    /// <summary>" (62 MB)" for the update window – or nothing when the size isn't known.</summary>
+    public static string SizeNote(Release r) => r.Size > 0 ? $" ({r.Size / 1024.0 / 1024.0:0} MB)" : "";
+
     public static bool IsNewer(Version v) => v > new Version(Current.Major, Current.Minor, Math.Max(0, Current.Build));
 
     public static async Task<string> DownloadAsync(Release r, Action<double> progress)

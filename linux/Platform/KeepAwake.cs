@@ -18,16 +18,16 @@ public static class KeepAwake
         if (on == (p != null && !p.HasExited)) return;
         if (!on)
         {
-            try { p?.Kill(); } catch { }
+            try { p?.Kill(entireProcessTree: true); } catch { }
             p = null;
             return;
         }
         try
         {
             var psi = Os.Mac
-                // -w: also ends by itself if Dingus quits unexpectedly
+                // (Both end by themselves if Dingus quits unexpectedly, rather than keep the computer awake until you log out.)
                 ? new ProcessStartInfo("caffeinate", $"{macFlags} -w {Environment.ProcessId}")
-                : new ProcessStartInfo("systemd-inhibit", $"--what={what} --who=Dingus --why=\"{why}\" --mode=block sleep infinity");
+                : new ProcessStartInfo("systemd-inhibit", $"--what={what} --who=Dingus --why=\"{why}\" --mode=block sh -c \"while kill -0 {Environment.ProcessId} 2>/dev/null; do sleep 5; done\"");
             psi.UseShellExecute = false; psi.CreateNoWindow = true;
             psi.RedirectStandardError = true; psi.RedirectStandardOutput = true;
             p = Process.Start(psi);

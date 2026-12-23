@@ -348,7 +348,7 @@
                                         </DockPanel>
                                         <TextBlock Text="{Binding Genre}" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0"
                                                    TextTrimming="CharacterEllipsis"/>
-                                        <ProgressBar x:Name="P" Style="{StaticResource ThinProgress}" Maximum="1" Value="{Binding Progress, Mode=OneTime}"
+                                        <ProgressBar x:Name="P" Style="{StaticResource ThinProgress}" Maximum="1" Value="{Binding Progress, Mode=OneWay}"
                                                      Height="3" Margin="0,6,0,0" MaxWidth="420" HorizontalAlignment="Stretch" Visibility="Collapsed"/>
                                     </StackPanel>
                                 </Grid>

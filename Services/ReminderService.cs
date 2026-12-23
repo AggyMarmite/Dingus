@@ -35,12 +35,7 @@ public static partial class ReminderService
 
     public static void Start()
     {
-        try
-        {
-            if (File.Exists(FilePath))
-                _items = JsonSerializer.Deserialize<List<Reminder>>(File.ReadAllText(FilePath)) ?? new();
-        }
-        catch (Exception ex) { Log.Error(ex); _items = new(); }
+        _items = JsonFile.Read<List<Reminder>>(FilePath).Value ?? new();
         _items.RemoveAll(r => r.End < DateTime.Now);
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
         _timer.Tick += (_, _) => Tick();
@@ -56,7 +51,7 @@ public static partial class ReminderService
     }
 
     /// <summary>Adds the reminder, or removes it if it's already set. Returns true if it's now set.</summary>
-    public static bool Toggle(string channelId, string channelName, Programme p)
+    public static bool Toggle(string channelId, string channelName, Programme p, List<string> teams = null)
     {
         if (channelId == null || p == null) return false;
         var existing = _items.FirstOrDefault(r => r.ChannelId == channelId && r.Start == p.Start);
@@ -69,6 +64,7 @@ public static partial class ReminderService
             Title = p.Title,
             Start = p.Start,
             End = p.End,
+            Teams = teams?.ToList(),
         });
         Save();
         Changed?.Invoke();
@@ -80,9 +76,28 @@ public static partial class ReminderService
         if (_items.Remove(r)) { Save(); Changed?.Invoke(); }
     }
 
+    /// <summary>
+    /// A team isn't followed any more: the reminders set by themselves for its games go – not ones you set yourself,
+    /// nor a game another team you follow is playing in.
+    /// </summary>
+    public static int RemoveForTeam(string team)
+    {
+        var n = Events.Norm(team);
+        int removed = 0;
+        foreach (var r in _items.Where(r => r.Teams is { Count: > 0 }).ToList())
+        {
+            if (r.Teams.RemoveAll(t => Events.Norm(t) == n) == 0 || r.Teams.Count > 0) continue;
+            _items.Remove(r);
+            removed++;
+        }
+        Save();
+        if (removed > 0) Changed?.Invoke();
+        return removed;
+    }
+
     static void Save()
     {
-        try { File.WriteAllText(FilePath, JsonSerializer.Serialize(_items, Opts)); }
+        try { JsonFile.Write(FilePath, _items, Opts); }
         catch (Exception ex) { Log.Error(ex); }
     }
 

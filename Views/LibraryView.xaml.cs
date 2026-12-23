@@ -445,9 +445,9 @@ public partial class LibraryView : UserControl, IPage
     void CategoryList_RightUp(object sender, MouseButtonEventArgs e)
     {
         if (ItemsControl.ContainerFromElement(CategoryList, e.OriginalSource as DependencyObject) is not ListBoxItem { DataContext: CategoryItem c }) return;
-        if (c.Id is AllId or ContinueId or MyListId) return;
+        if (c.Id is AllId or ContinueId or MyListId or HomeId or PersonId) return;
         var shown = (CategoryList.ItemsSource as IEnumerable<CategoryItem> ?? Array.Empty<CategoryItem>())
-            .Where(x => x.Id is not (AllId or ContinueId or MyListId)).Select(x => x.Id).ToList();
+            .Where(x => x.Id is not (AllId or ContinueId or MyListId or HomeId or PersonId)).Select(x => x.Id).ToList();
         var menu = CategoryOrder.Menu(_mode == LibraryMode.Movies ? "vod" : "series", shown, c.Id, Rebuild);
         menu.PlacementTarget = CategoryList;
         menu.IsOpen = true;
@@ -698,7 +698,7 @@ public partial class LibraryView : UserControl, IPage
     void ShowEpisodes(List<Episode> eps)
     {
         // Watch order: seasons ascending, specials (season 0) last, episodes ascending.
-        var ordered = eps.OrderBy(e => e.Season == 0 ? int.MaxValue : e.Season).ThenBy(e => e.Number).ToList();
+        var ordered = Episodes.InOrder(eps);
         _episodes = ordered.Select((e, i) => new EpisodeItem(e, i)).ToList();
         UpdateEpisodeProgress();
 
@@ -854,36 +854,6 @@ public partial class LibraryView : UserControl, IPage
         if (item != null) MainWindow.Instance?.PlayVod(item, resume: true);
     }
 
-    /// <summary>
-    /// Builds the player item for an episode, with a link to the one after it (for "Up next").
-    /// It captures this show's episode list, so it keeps working after you leave the page.
-    /// </summary>
-    VodItem BuildEpisode(int index) => BuildEpisode(_episodes, _current?.Source as Series, index);
-
-    static VodItem BuildEpisode(List<EpisodeItem> list, Series s, int index)
-    {
-        if (s == null || index < 0 || index >= list.Count) return null;
-        var ep = list[index].Episode;
-        var url = DataService.Instance.EpisodeUrl(ep);
-        if (url == null) return null;
-        var next = index + 1 < list.Count ? list[index + 1].Episode : null;
-        return new VodItem
-        {
-            Kind = "episode",
-            Ext = ep.Ext,
-            Title = s.Name,
-            Subtitle = $"{Code(ep)}  ·  {ep.Title}",
-            Url = url,
-            Image = ep.Image ?? s.Cover,
-            ResumeKey = "e:" + ep.Id,
-            ItemId = ep.Id,
-            SeriesId = s.Id,
-            Plot = ep.Plot ?? s.Plot,
-            Year = s.Year,
-            Next = next == null ? null : () => BuildEpisode(list, s, index + 1),
-            NextLabel = next == null ? null : $"{Code(next)}  ·  {next.Title}",
-        };
-    }
-
-    static string Code(Episode e) => $"S{e.Season:00}E{e.Number:00}";
+    /// <summary>The player item for an episode of the show on screen, with the one after it (for "Up next").</summary>
+    VodItem BuildEpisode(int index) => Episodes.Item(_episodes.Select(e => e.Episode).ToList(), _current?.Source as Series, index);
 }

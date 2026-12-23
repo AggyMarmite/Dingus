@@ -19,7 +19,7 @@ public partial class SearchView : UserControl, IPage
     public SearchView()
     {
         InitializeComponent();
-        ReminderService.Changed += () => { if (IsVisible && _query.Length > 0) Run(); };
+        ReminderService.Changed += () => { if (_shown && _query.Length > 0) Run(keepPlace: true); };
     }
 
     public void ApplySearch(string query)
@@ -28,11 +28,30 @@ public partial class SearchView : UserControl, IPage
         Run();
     }
 
-    public void OnShown() => Run();
+    bool _shown, _hooked;
+
+    public void OnShown()
+    {
+        _shown = true;
+        if (!_hooked && Guide != null)
+        {
+            _hooked = true;
+            // New channels, films or listings while you're looking at the results: they're brought up to date where you are.
+            Guide.RowsRebuilt += Refresh;
+            DataService.Instance.EpgChanged += Refresh;
+        }
+        Run();
+    }
+
+    void Refresh()
+    {
+        if (_shown) Dispatcher.InvokeAsync(() => { if (_shown) Run(keepPlace: true); }, System.Windows.Threading.DispatcherPriority.Background);
+    }
 
     /// <summary>Results can hold lots of posters – let them go when you leave.</summary>
     public void OnHidden()
     {
+        _shown = false;
         ChannelResults.ItemsSource = ProgResults.ItemsSource = FilmResults.ItemsSource = ShowResults.ItemsSource = null;
         NowResults.ItemsSource = PopularResults.ItemsSource = null;
     }
@@ -54,7 +73,7 @@ public partial class SearchView : UserControl, IPage
         foreach (var rb in Filters.Children.OfType<RadioButton>()) if ((rb.Tag as string) == f) rb.IsChecked = true;
     }
 
-    void Run()
+    void Run(bool keepPlace = false)
     {
         var q = _query;
         Discover.Visibility = Visibility.Collapsed;
@@ -147,7 +166,7 @@ public partial class SearchView : UserControl, IPage
             EmptyTitle.Text = "Nothing found";
             EmptyBody.Text = all ? $"No channels, programmes, films or shows called “{q}”." : $"Nothing called “{q}” here – try another filter.";
         }
-        Scroller.ScrollToTop();
+        if (!keepPlace) Scroller.ScrollToTop();
     }
 
     int _discoverToken;

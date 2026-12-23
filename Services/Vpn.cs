@@ -54,7 +54,26 @@ public static partial class Vpn
 
     // ------------------------------------------------------------------ locations (config files)
 
-    public static string Folder { get { var d = Path.Combine(AppPaths.Root, "vpn"); Directory.CreateDirectory(d); return d; } }
+    public static string Folder
+    {
+        get
+        {
+            var d = Path.Combine(AppPaths.Root, "vpn");
+            Directory.CreateDirectory(d);
+            OnlyYou(d);
+            return d;
+        }
+    }
+
+    /// <summary>These files hold your VPN key: on Linux and Mac nobody else with an account on the computer may read them
+    /// (on Windows your own folders are private already).</summary>
+    static void OnlyYou(string folder)
+    {
+#if LINUX
+        const UnixFileMode mine = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+        try { if (File.GetUnixFileMode(folder) != mine) File.SetUnixFileMode(folder, mine); } catch (Exception ex) { Log.Error(ex); }
+#endif
+    }
 
     public static List<Location> Locations() =>
         Directory.GetFiles(Folder, "*.conf").Select(f => new Location(Pretty(Path.GetFileNameWithoutExtension(f)), f))
@@ -140,7 +159,7 @@ public static partial class Vpn
     public static void Startup()
     {
         _watch ??= new Timer(_ => _ = WatchAsync(), null, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10));
-        if (S.VpnOn && S.VpnConnectOnStart && Locations().Count > 0) { _ = TurnOnAsync(); return; }
+        if (S.VpnOn && S.VpnConnectOnStart && Locations().Count > 0) { _ = TurnOnAsync(atStart: true); return; }
         if (S.VpnOn) { S.VpnOn = false; SettingsStore.Save(); }
         // Not connecting now: make sure no tunnel was left up from last time (it would still cover the whole PC
         // while Dingus says the VPN is off).
@@ -161,23 +180,54 @@ public static partial class Vpn
         catch (Exception ex) { Log.Error(ex); }
     }
 
-    /// <summary>Turns the VPN on with the chosen location (or the first). Returns a problem to show, or null.</summary>
-    public static async Task<string> TurnOnAsync(Location pick = null)
+    /// <summary>Counts each time you turn it on, off or pick a location: a check or a reconnection that began before that
+    /// was about the old one, so it changes nothing.</summary>
+    static int _turn;
+
+    /// <summary>
+    /// Turns the VPN on with the chosen location (or the first). Returns a problem to show, or null. When it doesn't
+    /// connect (and it isn't to look for another location) it's off again – except when Dingus has just started
+    /// (<paramref name="atStart"/>: the internet may not be up yet) or the kill switch is on: then it stays on and keeps
+    /// trying, because turning itself off would let everything play outside it.
+    /// </summary>
+    public static async Task<string> TurnOnAsync(Location pick = null, bool atStart = false)
     {
         DidNotStart = false;
+        int turn = Interlocked.Increment(ref _turn);
         // Can't start: it's off, and the switch in Settings says so (it stayed on while the status said Off).
-        if (Backend.Problem is { } problem) { NotOn(); return problem; }
+        if (Backend.Problem is { } problem)
+        {
+            if (!atStart || !S.VpnKillSwitch) { NotOn(); return problem; }
+            Current = null;
+            Set(State.Dropped, "The VPN can't start – see Settings → VPN");
+            return problem;
+        }
         var all = Locations();
         if (all.Count == 0) { NotOn(); return "Add your VPN company's WireGuard config files first."; }
         var loc = pick ?? all.FirstOrDefault(l => l.Name == S.VpnLocation) ?? all[0];
         S.VpnOn = true;
         S.VpnLocation = loc.Name;
         SettingsStore.Save();
-        if (!await Backend.PrepareAsync()) { NotOn(); return Backend.Problem ?? "The VPN couldn't be set up – permission wasn't given."; }
         _searchCts?.Cancel();
-        var (ok, why) = await ConnectAsync(loc, checkPlaylist: true, CancellationToken.None);
-        if (ok) return null;
+        if (!await Backend.PrepareAsync())
+        {
+            var refused = Backend.Problem ?? "The VPN couldn't be set up – permission wasn't given.";
+            if (turn != _turn) return null;
+            if (!atStart || !S.VpnKillSwitch) { NotOn(); return refused; }
+            Current = null;
+            Set(State.Dropped, "The VPN can't start – see Settings → VPN");
+            return refused;
+        }
+        var (ok, why) = await ConnectAsync(loc, checkPlaylist: true, CancellationToken.None, turn: turn);
+        if (ok || turn != _turn) return null; // (turned off, or another location picked, meanwhile)
         if (S.VpnAutoFind) { StartSearch(loc); return null; }
+        if (atStart || S.VpnKillSwitch)
+        {
+            _drops = 0;
+            _nextTryUtc = DateTime.UtcNow.AddSeconds(5);
+            Set(State.Dropped, $"{why}  ·  still trying");
+            return atStart ? null : why + ". It keeps trying" + (S.VpnKillSwitch ? ", and nothing plays until it connects – turn the VPN off to watch without it." : ".");
+        }
         // Didn't work and it isn't to look for another: off again, rather than on in name only.
         try { await Backend.DownAsync(); } catch (Exception ex) { Log.Error(ex); }
         Current = null;
@@ -199,23 +249,32 @@ public static partial class Vpn
     public static async Task TurnOffAsync()
     {
         DidNotStart = false;
+        Interlocked.Increment(ref _turn);
         _searchCts?.Cancel();
         S.VpnOn = false;
         SettingsStore.Save();
+        int turn = _turn;
         await Gate.WaitAsync();
-        try { await Backend.DownAsync(); } catch (Exception ex) { Log.Error(ex); }
+        try
+        {
+            if (turn != _turn) return; // (turned on again while this waited its turn)
+            await Backend.DownAsync();
+        }
+        catch (Exception ex) { Log.Error(ex); }
         finally { Gate.Release(); }
+        if (turn != _turn) return;
         Current = null;
         Set(State.Off);
         Switched?.Invoke();
     }
 
     /// <summary>Connects to one location and checks it really works (and that your playlist answers through it).</summary>
-    static async Task<(bool Ok, string Why)> ConnectAsync(Location loc, bool checkPlaylist, CancellationToken ct, string note = null)
+    static async Task<(bool Ok, string Why)> ConnectAsync(Location loc, bool checkPlaylist, CancellationToken ct, string note = null, int? turn = null)
     {
         await Gate.WaitAsync(ct);
         try
         {
+            if (!S.VpnOn || (turn != null && turn != _turn)) return (false, "The VPN was turned off"); // (while this waited its turn)
             Current = loc;
             Set(note != null ? State.Searching : State.Connecting, note);
             if (!await Backend.UpAsync(ConfigFor(loc), ct)) return (false, $"{loc.Name} didn't connect");
@@ -234,8 +293,12 @@ public static partial class Vpn
         finally { Gate.Release(); }
     }
 
+    /// <summary>(Self-test: stands in for the internet.)</summary>
+    static Func<bool> _pretendInternet;
+
     static async Task<bool> AnswersAsync(string url, int seconds, CancellationToken ct)
     {
+        if (_pretendInternet != null) return _pretendInternet();
         var until = DateTime.UtcNow.AddSeconds(seconds);
         while (DateTime.UtcNow < until)
         {
@@ -335,10 +398,24 @@ public static partial class Vpn
     /// <summary>Every 10 seconds: still up? If it dropped, reconnect (waiting a little longer each time).</summary>
     static async Task WatchAsync()
     {
-        if (!S.VpnOn || Status is State.Connecting or State.Searching || Current == null) return;
+        if (Interlocked.Exchange(ref _watching, 1) == 1) return; // (the last check is still going)
+        try { await CheckAsync(); }
+        catch (Exception ex) { Log.Error(ex); }
+        finally { Volatile.Write(ref _watching, 0); }
+    }
+
+    static int _watching;
+
+    static async Task CheckAsync()
+    {
+        int turn = _turn;
+        var at = Current;
+        if (!S.VpnOn || Status is State.Connecting or State.Searching || at == null) return;
         bool up;
         try { up = await Backend.IsUpAsync() && await AnswersAsync("https://connectivitycheck.gstatic.com/generate_204", 6, CancellationToken.None); }
         catch { up = false; }
+        // Turned off, another location picked or a search started while that was being checked: it was about the old one.
+        if (turn != _turn || !S.VpnOn || Status is State.Connecting or State.Searching) return;
         if (up)
         {
             _drops = 0;
@@ -346,12 +423,16 @@ public static partial class Vpn
             return;
         }
         if (DateTime.UtcNow < _nextTryUtc) { if (Status != State.Dropped) Set(State.Dropped); return; }
-        int[] waits = { 0, 3, 10, 30, 60, 120 };
+        int[] waits = { 0, 3, 10, 20, 30 }; // (never long: it's back soon after the internet is)
         _nextTryUtc = DateTime.UtcNow.AddSeconds(waits[Math.Min(_drops, waits.Length - 1)]);
         _drops++;
         Set(State.Dropped);
-        var (ok, _) = await ConnectAsync(Current, checkPlaylist: false, CancellationToken.None);
-        if (!ok && S.VpnAutoFind && _drops >= 3 && DateTime.UtcNow >= _restUntilUtc) StartSearch(Current);
+        var (ok, _) = await ConnectAsync(at, checkPlaylist: false, CancellationToken.None, turn: turn);
+        if (ok || turn != _turn || !S.VpnOn || Status == State.Searching) return;
+        if (S.VpnAutoFind && _drops >= 3 && DateTime.UtcNow >= _restUntilUtc) { StartSearch(at); return; }
+        // Still down: tried again at the next check. (It was left saying "Connecting…", which these checks leave alone –
+        // so after one failed go it never tried again.)
+        Set(State.Dropped);
     }
 
     /// <summary>The playlist or a stream isn't working through the VPN: look for a location that works (when that's on).</summary>
@@ -363,6 +444,8 @@ public static partial class Vpn
 
     /// <summary>After a full round where no location worked: the playlist itself is most likely down, so no more switching until then.</summary>
     static DateTime _restUntilUtc;
+
+    static TimeSpan RetryEvery = TimeSpan.FromSeconds(20);
 
     public static bool Searching => Status == State.Searching;
 
@@ -403,9 +486,20 @@ public static partial class Vpn
                     var home = from != null && all.Any(l => l.Name == from.Name) ? all.First(l => l.Name == from.Name) : order[0];
                     _restUntilUtc = DateTime.UtcNow.AddMinutes(10);
                     var (back, _) = await ConnectAsync(home, checkPlaylist: false, ct);
+                    if (ct.IsCancellationRequested || !S.VpnOn) return;
                     if (back) Set(State.On, $"{home.Name}  ·  your playlist isn't answering through any location – it may be down. Checking again in 10 minutes");
-                    else Set(State.Searching, $"None worked yet  ·  {tried} tried  ·  checking again in 10 minutes");
-                    await Task.Delay(TimeSpan.FromMinutes(10), ct);
+                    else Set(State.Searching, $"None worked yet  ·  {tried} tried  ·  still trying");
+                    // Not even connected anywhere: more likely the internet's down than every location. Tried again every
+                    // 20 seconds, so it's back soon after the internet is, not up to 10 minutes later.
+                    while (!back && DateTime.UtcNow < _restUntilUtc)
+                    {
+                        await Task.Delay(RetryEvery, ct);
+                        (back, _) = await ConnectAsync(home, checkPlaylist: false, ct, $"Trying {home.Name} again…  ·  {tried} tried so far");
+                        if (ct.IsCancellationRequested || !S.VpnOn) return;
+                        if (back && await PlaylistWorksAsync(ct)) { _restUntilUtc = default; Set(State.On); Switched?.Invoke(); return; }
+                        if (!back) Set(State.Searching, $"None worked yet  ·  {tried} tried  ·  still trying");
+                    }
+                    if (_restUntilUtc - DateTime.UtcNow is { Ticks: > 0 } rest) await Task.Delay(rest, ct);
                     if (Current != null && Status == State.On && await PlaylistWorksAsync(ct))
                     {
                         _restUntilUtc = default;
@@ -420,6 +514,76 @@ public static partial class Vpn
             catch (OperationCanceledException) { }
             catch (Exception ex) { Log.Error(ex); }
         });
+    }
+
+    // ------------------------------------------------------------------ self-test
+
+    sealed class PretendVpn : IVpnBackend
+    {
+        public volatile bool Works = true, Up;
+        public int Ups;
+        public string Problem => null;
+        public Task<bool> PrepareAsync() => Task.FromResult(true);
+        public Task<bool> UpAsync(string config, CancellationToken ct) { Interlocked.Increment(ref Ups); Up = Works; return Task.FromResult(Works); }
+        public Task DownAsync() { Up = false; return Task.CompletedTask; }
+        public Task<bool> IsUpAsync() => Task.FromResult(Up);
+    }
+
+    /// <summary>
+    /// With a pretend VPN and internet: it reconnects after several failed goes (not just the first), a check that was
+    /// under way when it's turned off changes nothing, and with the kill switch on a start that fails keeps holding.
+    /// Null when all's well.
+    /// </summary>
+    internal static async Task<string> SelfTestAsync()
+    {
+        if (Status != State.Off || S.VpnOn) return "the VPN was already in use";
+        var (backend, find, kill, location, worked) = (_backend, S.VpnAutoFind, S.VpnKillSwitch, S.VpnLocation, S.VpnWorked.ToList());
+        var conf = Path.Combine(Folder, "selftest-only.conf");
+        var fake = new PretendVpn();
+        Interlocked.Exchange(ref _watching, 1); // (the real checks wait meanwhile)
+        try
+        {
+            File.WriteAllText(conf, "[Interface]\nPrivateKey = x\n[Peer]\nPublicKey = y\n");
+            _backend = fake;
+            _pretendInternet = () => fake.Up || !S.VpnOn;
+            S.VpnAutoFind = false; S.VpnKillSwitch = false;
+            var loc = new Location("Selftest Only", conf);
+
+            // Turned on when nothing works: off again, and it says why.
+            fake.Works = false;
+            if (await TurnOnAsync(loc) == null || Status != State.Off || S.VpnOn) return $"turned on with nothing working: {Status}, on={S.VpnOn}";
+            // The same with the kill switch: still on, still holding.
+            S.VpnKillSwitch = true;
+            if (await TurnOnAsync(loc) == null || !S.VpnOn || !HoldStreams || Status != State.Dropped) return $"kill switch, nothing working: {Status}, on={S.VpnOn}, holding={HoldStreams}";
+            // It goes on trying, time after time, and connects once it can.
+            int before = fake.Ups;
+            for (int i = 0; i < 4; i++) { _nextTryUtc = default; await CheckAsync(); if (Status != State.Dropped) return $"after failed go {i + 1}: {Status}"; }
+            if (fake.Ups - before != 4) return $"4 checks made {fake.Ups - before} tries";
+            // (The playlist isn't asked: reconnecting to where it was only needs the internet.)
+            fake.Works = true; _nextTryUtc = default;
+            await CheckAsync();
+            if (Status != State.On || HoldStreams) return $"working again: {Status}, holding={HoldStreams}";
+            // Turned off while a check is under way: stays off.
+            _pretendInternet = () => { Thread.Sleep(600); return true; };
+            var check = Task.Run(CheckAsync);
+            await Task.Delay(150);
+            await TurnOffAsync();
+            await check;
+            if (Status != State.Off || fake.Up) return $"turned off during a check: {Status}, up={fake.Up}";
+            return null;
+        }
+        finally
+        {
+            Interlocked.Increment(ref _turn);
+            S.VpnOn = false; (S.VpnAutoFind, S.VpnKillSwitch, S.VpnLocation, S.VpnWorked) = (find, kill, location, worked);
+            SettingsStore.Save();
+            Current = null; _nextTryUtc = default; _drops = 0;
+            Set(State.Off);
+            DidNotStart = false;
+            _backend = backend; _pretendInternet = null;
+            Volatile.Write(ref _watching, 0);
+            try { File.Delete(conf); } catch { }
+        }
     }
 
     /// <summary>The kill switch: nothing plays while the VPN is meant to be on but isn't connected.</summary>
