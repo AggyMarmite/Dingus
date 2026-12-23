@@ -213,10 +213,15 @@ object Vpn {
     /** A list from the web, kept in a file for a day (and still used if the web is down). */
     private fun cached(name: String, url: String): String {
         val cache = File(app.filesDir, name)
-        return if (cache.exists() && System.currentTimeMillis() - cache.lastModified() < 86_400_000L) cache.readText()
-        else try {
-            Net.open(url, 20_000).use { it.readBytes().toString(Charsets.UTF_8) }.also { cache.writeText(it) }
-        } catch (e: Exception) { if (cache.exists()) cache.readText() else throw e }
+        // (One that was cut short, or isn't the list at all, isn't kept or used: it stayed for a day.)
+        fun whole(t: String) = t.trim().let { it.startsWith("[") && it.endsWith("]") || it.startsWith("{") && it.endsWith("}") }
+        val saved = if (cache.exists()) cache.readText().takeIf { whole(it) } else null
+        if (saved != null && System.currentTimeMillis() - cache.lastModified() < 86_400_000L) return saved
+        return try {
+            val t = Net.open(url, 20_000).use { it.readBytes().toString(Charsets.UTF_8) }
+            if (!whole(t)) throw IOException("The list of locations didn't come through")
+            cache.writeText(t); t
+        } catch (e: Exception) { saved ?: throw e }
     }
 
     private fun surfsharkList(): List<Location> {
@@ -274,8 +279,12 @@ object Vpn {
         val file = File(app.filesDir, "nord.json")
         if (!file.exists() || System.currentTimeMillis() - file.lastModified() > 86_400_000L) try {
             Net.open("https://api.nordvpn.com/v1/servers?limit=16384&filters%5Bservers_technologies%5D%5Bidentifier%5D=wireguard_udp", 60_000)
-                .use { s -> file.outputStream().use { s.copyTo(it) } }
+                .use { s -> val part = File(file.path + ".part"); part.outputStream().use { s.copyTo(it) }; part.renameTo(file) } // (only in place once it's all here)
         } catch (e: Exception) { if (!file.exists()) throw e }
+        return try { nordPlaces(file) } catch (e: Exception) { file.delete(); throw IOException("The list of locations didn't come through – try again") }
+    }
+
+    private fun nordPlaces(file: File): List<Location> {
         val best = HashMap<String, Location>()
         android.util.JsonReader(file.bufferedReader()).use { r ->
             r.beginArray()

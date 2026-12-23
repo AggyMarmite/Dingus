@@ -183,7 +183,7 @@ class CheckActivity : BaseActivity() {
             when (Vpn.status) {
                 Vpn.Status.ON -> { val ip = withContext(Dispatchers.IO) { VpnControls.lookUpIp() }; set(6, State.OK, "On  ·  ${Vpn.connectedTo?.label ?: ""}${ip?.let { "  ·  $it" } ?: ""}") }
                 Vpn.Status.CONNECTING -> set(6, State.WARN, "Connecting…")
-                Vpn.Status.ERROR -> set(6, State.BAD, "Couldn't connect: ${Vpn.message}", "OK to open the VPN settings") { startActivity(Intent(this@CheckActivity, SettingsActivity::class.java).putExtra("dingus_test_settings", "VPN")) }
+                Vpn.Status.ERROR -> set(6, State.BAD, "Couldn't connect: ${Vpn.message}", "OK to open the VPN settings") { startActivity(Intent(this@CheckActivity, SettingsActivity::class.java).putExtra("section", "VPN")) }
                 Vpn.Status.OFF -> set(6, State.SKIP, if (Vpn.ready) "Off" else "Not set up")
             }
 

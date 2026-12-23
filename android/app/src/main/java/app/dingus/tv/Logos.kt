@@ -50,7 +50,7 @@ class ImageCache(private val name: String, megabytes: Int, private val config: B
     private val cache = object : LruCache<String, Bitmap>(megabytes * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
-    /** Pictures that couldn't be had, and when: tried again after a while (the network may have been down). */
+    /** Pictures that couldn't be had, and until when: tried again after a while (the network may have been down). */
     private val failed = HashMap<String, Long>()
     /** Pictures being fetched, with everyone waiting for each (the same poster can be in several rows). */
     private val waiting = HashMap<String, MutableList<(Bitmap?) -> Unit>>()
@@ -82,7 +82,7 @@ class ImageCache(private val name: String, megabytes: Int, private val config: B
 
     private fun hasFailed(url: String): Boolean = synchronized(failed) {
         val t = failed[url] ?: return false
-        if (System.currentTimeMillis() - t > 10 * 60_000L) { failed.remove(url); false } else true
+        if (System.currentTimeMillis() > t) { failed.remove(url); false } else true
     }
 
     /** Memory cache key: the same picture can be wanted at different sizes (the guide, the info bar). */
@@ -96,10 +96,15 @@ class ImageCache(private val name: String, megabytes: Int, private val config: B
             waiting[k] = mutableListOf(done)
         }
         val job = Runnable {
-            val skip = synchronized(waiting) { waiting[k]?.size == 1 } && !wanted()
-            if (skip) { synchronized(waiting) { waiting.remove(k) }; return@Runnable } // scrolled away: not now
-            val bmp = try { fetch(url, heightPx, wide) } catch (e: Exception) { null }
-            if (bmp == null) synchronized(failed) { failed[url] = System.currentTimeMillis() } else cache.put(k, bmp)
+            // Scrolled away: not now. (Checked and dropped in one go: someone asking for it in between was never told.)
+            if (synchronized(waiting) { (waiting[k]?.size == 1 && !wanted()).also { if (it) waiting.remove(k) } }) return@Runnable
+            var again = 10 * 60_000L
+            val bmp = try { fetch(url, heightPx, wide) } catch (e: Exception) {
+                // (No connection, rather than no picture: tried again soon, not in ten minutes.)
+                if (e is java.net.UnknownHostException || e is java.net.SocketException) again = 30_000L
+                null
+            }
+            if (bmp == null) synchronized(failed) { failed[url] = System.currentTimeMillis() + again } else cache.put(k, bmp)
             val all = synchronized(waiting) { waiting.remove(k) } ?: return@Runnable
             main.post { all.forEach { it(bmp) } }
         }

@@ -50,7 +50,7 @@ sleep 3; shot 01-guide
 # Things that only go wrong with particular names, lists or releases, checked inside the app.
 adb shell am start -n $PKG/.MainActivity --es dingus_test_checks http://10.0.2.2:8000
 check "selfcheck done" 30 "the quick checks ran"
-for c in "titles" "specials last" "moving a category" "channel ids in an M3U link" "\+1 channels" "numbered \+ channels" "showing a merged channel again" "the move code" "an update in an earlier release"; do check "selfcheck ok $c" 2 "quick check: ${c//\\/}"; done
+for c in "titles" "specials last" "moving a category" "channel ids in an M3U link" "\+1 channels" "numbered \+ channels" "names that only look like backups" "guide times without seconds" "an expired subscription" "an update for another playlist" "showing a merged channel again" "the move code" "an update in an earlier release"; do check "selfcheck ok $c" 2 "quick check: ${c//\\/}"; done
 adb logcat -d -s DINGUS-TEST:I | grep "selfcheck WRONG" | sed 's/^/::notice title=selfcheck::/'
 if adb logcat -d -s DINGUS-TEST:I | grep -q "preview "; then
   echo "FAIL nothing plays until you choose a channel" >> "$OUT/result.txt"; fail=1
@@ -191,6 +191,11 @@ curl -s "http://localhost:8000/control?empty=0" >/dev/null; fresh
 adb shell am start -n $PKG/.MainActivity --ez dingus_test_refresh true
 check "test-refresh worked channels 3 categories 2" 40 "the next update works as usual"
 # The provider can't be reached for a while (longer than the few quick tries): the channel comes back by itself.
+adb shell am force-stop $PKG; sleep 1; fresh
+adb shell am start -n $PKG/.MainActivity
+check "guide-showing [1-9]" 30 "the guide shows straight away after a restart"
+sleep 2; key KEYCODE_DPAD_CENTER 1
+check "preview Test 1 HD" 40 "a channel plays from the Xtream login"
 curl -s "http://localhost:8000/control?down=1" >/dev/null; fresh
 check "waiting-for-connection" 150 "a channel waits while the provider can't be reached"
 sleep 12; shot 08aa-waiting-connection
@@ -246,6 +251,16 @@ fresh
 key KEYCODE_BACK 3
 check "detail-button .*Resume from" 10 "coming back offers to resume"
 shot 13-film-resume
+# The same for a film: the provider's down as it opens, then comes back.
+curl -s "http://localhost:8000/control?down=1" >/dev/null; fresh
+key KEYCODE_DPAD_CENTER 1
+check "vod-waiting-for-connection" 90 "a film waits while the provider can't be reached"
+sleep 3; shot 13a-film-waiting
+curl -s "http://localhost:8000/control?down=0" >/dev/null; fresh
+check "vod-connection-back after [1-9]" 40 "it notices when it's back"
+check "vod-playing" 40 "and the film carries on by itself"
+key KEYCODE_BACK 3
+check "detail-button .*Resume from" 10 "BACK goes back to its page"
 key KEYCODE_BACK 2; key KEYCODE_BACK 2
 check "browse-panel shown" 5 "BACK from the films brings in their categories"
 key KEYCODE_BACK 2
@@ -285,6 +300,10 @@ fresh
 adb shell am start -n $PKG/.MainActivity --es dingus_test_show 701
 check "details-saved " 15 "a show opened before shows its details straight away after a restart"
 check "details .* episodes 4" 30 "then checks them with the provider"
+# The page is still the saved copy's: choosing its second episode plays that one (it played the first).
+press_until KEYCODE_DPAD_DOWN "focus episodeCard" 3 0.8; key KEYCODE_DPAD_RIGHT 1; fresh; key KEYCODE_DPAD_CENTER 3
+check "vod-playing .*S1 E2" 40 "the episode chosen is the one that plays"
+key KEYCODE_BACK 3
 key KEYCODE_BACK 2
 fresh
 adb shell am start -n $PKG/.MainActivity --es dingus_test_search test

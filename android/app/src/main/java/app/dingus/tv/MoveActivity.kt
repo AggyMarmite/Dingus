@@ -248,6 +248,7 @@ class MoveActivity : BaseActivity() {
         scope.launch {
             try {
                 val data = withContext(Dispatchers.IO) { Move.fetch(this@MoveActivity, f, code, bringProgress, bringReminders) }
+                step = "importing"
                 withContext(Dispatchers.IO) { Move.import(this@MoveActivity, data) }
                 Ui.test("move-copied ${data.optJSONObject("main")?.length()}")
                 getSharedPreferences("dingus", MODE_PRIVATE).edit().putString("movedFrom", f.name).commit() // (for the note when it starts again)
@@ -270,6 +271,8 @@ class MoveActivity : BaseActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // (Half way through putting it all in place: leaving now would leave this Fire TV with half of each.)
+        if (step == "importing" && event.keyCode == KeyEvent.KEYCODE_BACK) return true
         if (backHold(event)) return true
         if (step == "code" && event.action == KeyEvent.ACTION_DOWN && event.keyCode in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9) {
             digit('0' + (event.keyCode - KeyEvent.KEYCODE_0)); return true

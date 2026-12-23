@@ -93,7 +93,35 @@ object Vod {
     fun init(ctx: Context) { app = ctx.applicationContext }
 
     /** After switching playlist: forget what's in memory (saved copies stay). */
-    fun reset() { libs = HashMap() }
+    fun reset() {
+        libs = HashMap()
+        // (The other playlist's film 1234 is a different film: nothing kept by number carries over.)
+        wholeLists.clear(); detailsCache.evictAll(); synchronized(detailsAt) { detailsAt.clear() }
+    }
+
+    /**
+     * What's found out about a title (its logo, ratings, cast…) is kept under its number in its playlist, so with several
+     * playlists it's each one's own: two providers' film 1234 showed each other's logos. With just the one, as before.
+     */
+    fun titleId(item: VodItem): String {
+        if (item.id.startsWith("p:") || item.id.startsWith("tmdb:")) return item.id // (by name or TMDB's own number)
+        var owner = Store.prefsString("titlesPlaylist", "")
+        if (owner.isEmpty()) {
+            val all = Store.playlists
+            if (all.isEmpty()) return item.id
+            owner = if (all.size == 1) all[0].id else "-"
+            Store.putString("titlesPlaylist", owner)
+        }
+        val now = Store.playlist?.id ?: ""
+        return if (now == owner) item.id else "$now/${item.id}"
+    }
+
+    /** Puts a library in use – unless the playlist has been changed since it was asked for. */
+    private fun use(kind: String, lib: Library, owner: String): Boolean {
+        if (Store.playlist?.id != owner) return false
+        libs = HashMap(libs).apply { put(kind, lib) }
+        return true
+    }
 
     /**
      * An update: films and shows download alongside the channels and TV guide (not one after the other), each saved
@@ -121,7 +149,8 @@ object Vod {
     /** The saved copy only (never the network): quick, for showing something straight away. */
     suspend fun loadSaved(kind: String): Library? = withContext(Dispatchers.IO) {
         // (No lock: the saved file is swapped in whole, so it can be read while an update is downloading.)
-        val lib = libs[kind] ?: try { read(kind)?.also { r -> if (libs[kind] == null) libs = HashMap(libs).apply { put(kind, r) } } } catch (e: Exception) { null }
+        val owner = Store.playlist?.id ?: ""
+        val lib = libs[kind] ?: try { read(kind)?.let { r -> libs[kind] ?: r.takeIf { use(kind, r, owner) } } } catch (e: Exception) { null }
         lib?.also { warm(kind, it) }
     }
 
@@ -162,10 +191,11 @@ object Vod {
     }
 
     private suspend fun load(kind: String, fresh: Boolean): Library {
+        val asked = Store.playlist?.id ?: ""
         // Already in memory: straight back, without waiting behind an update that's downloading (it holds the lock).
         if (!fresh) {
             libs[kind]?.let { return it }
-            try { read(kind)?.let { r -> libs[kind]?.let { return it }; libs = HashMap(libs).apply { put(kind, r) }; return r } }
+            try { read(kind)?.let { r -> libs[kind]?.let { return it }; if (use(kind, r, asked)) return r } }
             catch (e: Exception) { Log.w("Dingus", "saved $kind", e) }
         }
         return locks.getValue(kind).withLock {
@@ -173,12 +203,13 @@ object Vod {
             if (fresh && kind !in fromScratch) libs[kind]?.takeIf { System.currentTimeMillis() - it.loadedAt < 120_000L }?.let { return@withLock it }
             if (!fresh) {
                 libs[kind]?.let { return@withLock it }
-                try { read(kind)?.let { libs = HashMap(libs).apply { put(kind, it) }; return@withLock it } }
+                try { val id = Store.playlist?.id ?: ""; read(kind)?.let { if (use(kind, it, id)) return@withLock it } }
                 catch (e: Exception) { Log.w("Dingus", "saved $kind", e) }
             }
             val p = Store.playlist ?: throw IllegalStateException("No playlist")
             val lib = Progress.step(if (kind == MOVIES) Progress.FILMS else Progress.SHOWS) { fetch(p, kind) }
-            libs = HashMap(libs).apply { put(kind, lib) }
+            // (You switched playlist while it was downloading: it isn't this one's.)
+            if (!use(kind, lib, p.id)) throw java.io.IOException("The playlist was changed")
             try { Progress.saving { write(kind, lib) } } catch (e: Exception) { Log.w("Dingus", "save $kind", e) }
             lib
         }
@@ -425,7 +456,7 @@ object Vod {
      * show. Null when there were too many categories to ask (or none).
      */
     private fun byCategories(listUrl: String, kind: String, cats: List<Category>, base: List<VodItem>,
-                             onBatch: ((List<Pair<String, List<VodItem>>>) -> Unit)? = null): List<VodItem>? {
+                             still: () -> Boolean = { true }, onBatch: ((List<Pair<String, List<VodItem>>>) -> Unit)? = null): List<VodItem>? {
         val wanted = cats.filter { !Store.isHidden("$kind:${it.id}") }
         if (wanted.isEmpty() || wanted.size > 2000) return null
         val ids = LinkedHashMap<String, VodItem>()
@@ -446,6 +477,7 @@ object Vod {
         }
         val batch = ArrayList<Pair<String, List<VodItem>>>()
         for ((cid, f) in jobs) {
+            if (!still()) { pool.shutdownNow(); return null } // (a newer update, or another playlist, since)
             val got = try { f.get(maxOf(1_000L, until - System.currentTimeMillis()), java.util.concurrent.TimeUnit.MILLISECONDS) } catch (e: Exception) { f.cancel(true); null }
             if (got == null) missed.add(cid) else { take(cid, got); batch.add(cid to got) }
             if (batch.size >= 30) { onBatch?.invoke(ArrayList(batch)); batch.clear() }
@@ -455,6 +487,7 @@ object Vod {
         // The ones that didn't come: once more, one at a time (a busy provider can turn several at once away).
         var failed = 0
         for (cid in missed) {
+            if (!still()) return null
             val got = try { Net.open(listUrl + "&category_id=" + Sources.enc(cid), 60_000).use { readList(it, kind, cid) } } catch (e: Exception) { null }
             if (got == null) failed++ else take(cid, got)
         }
@@ -494,8 +527,8 @@ object Vod {
     }
 
     /** Films from the categories' own lists, put into the library as they come (and saved), so none wait for all of them. */
-    private fun addIn(kind: String, batch: List<Pair<String, List<VodItem>>>) {
-        val lib = libs[kind] ?: return
+    private fun addIn(kind: String, batch: List<Pair<String, List<VodItem>>>, at: Long) {
+        val lib = libs[kind]?.takeIf { it.loadedAt == at } ?: return // (not into a newer one, or another playlist's)
         val byId = LinkedHashMap<String, VodItem>(lib.items.size * 2); for (m in lib.items) byId[m.id] = m
         var changed = false
         for ((cid, got) in batch) for (m in got) {
@@ -516,7 +549,7 @@ object Vod {
     /** After the whole list: each category's own list, and the library (and its saved copy) updated if anything came in. */
     private fun enrich(kind: String, listUrl: String) {
         val lib = libs[kind] ?: return
-        val more = byCategories(listUrl, kind, lib.categories, wholeLists[kind] ?: lib.items) { batch -> addIn(kind, batch) } ?: return
+        val more = byCategories(listUrl, kind, lib.categories, wholeLists[kind] ?: lib.items, { libs[kind]?.loadedAt == lib.loadedAt }) { batch -> addIn(kind, batch, lib.loadedAt) } ?: return
         val now = libs[kind] ?: return
         if (now.loadedAt != lib.loadedAt) return // (a newer update since)
         // (Some lists didn't come: what's in already stays – nothing's taken away on the strength of a missing list.)
@@ -646,11 +679,13 @@ object Vod {
     suspend fun details(kind: String, item: VodItem, fresh: Boolean = false): Details {
         val key = "$kind:${item.id}"
         if (!fresh) detailsCache.get(key)?.takeIf { kind == MOVIES || System.currentTimeMillis() - (synchronized(detailsAt) { detailsAt[key] } ?: 0L) < SHOW_FRESH_MS }?.let { return it }
+        val p = Store.playlist ?: throw IllegalStateException("No playlist")
+        val job = "${p.id}/$key"
         val d = synchronized(fetching) {
-            fetching[key] ?: detailsScope.async {
-                try { fetchDetails(kind, item).also { detailsCache.put(key, it); synchronized(detailsAt) { detailsAt[key] = System.currentTimeMillis() } } }
-                finally { synchronized(fetching) { fetching.remove(key) } }
-            }.also { fetching[key] = it }
+            fetching[job] ?: detailsScope.async {
+                try { fetchDetails(p, kind, item).also { if (Store.playlist?.id == p.id) { detailsCache.put(key, it); synchronized(detailsAt) { detailsAt[key] = System.currentTimeMillis() } } } }
+                finally { synchronized(fetching) { fetching.remove(job) } }
+            }.also { fetching[job] = it }
         }
         return d.await()
     }
@@ -694,15 +729,14 @@ object Vod {
         if (all.size > 220) all.sortedByDescending { it.lastModified() }.drop(200).forEach { it.delete() }
     }
 
-    private fun fetchDetails(kind: String, item: VodItem): Details {
-        val p = Store.playlist ?: throw IllegalStateException("No playlist")
+    private fun fetchDetails(p: Playlist, kind: String, item: VodItem): Details {
         val auth = "username=${Sources.enc(p.user)}&password=${Sources.enc(p.pass)}"
         val url = "${base(p)}/player_api.php?$auth&action=" +
             if (kind == MOVIES) "get_vod_info&vod_id=${item.id}" else "get_series_info&series_id=${item.id}"
         val text = Net.open(url, 30_000).use { it.readBytes().toString(Charsets.UTF_8) }
         val d = parseDetails(text, item)
         // (Kept on disk too, so the page opens straight away next time – even after a restart – while it's checked again.)
-        if (d.title != null || d.episodes.isNotEmpty() || d.plot != null) try { saveDetails(kind, item.id, text) } catch (e: Exception) { Log.w("Dingus", "save details", e) }
+        if (Store.playlist?.id == p.id && (d.title != null || d.episodes.isNotEmpty() || d.plot != null)) try { saveDetails(kind, item.id, text) } catch (e: Exception) { Log.w("Dingus", "save details", e) }
         return d
     }
 

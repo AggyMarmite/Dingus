@@ -100,20 +100,29 @@ object Account {
 
     private fun date(ms: Long) = java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.UK).format(java.util.Date(ms))
 
-    fun saved(): Info? = try {
-        val o = JSONObject(Store.accountJson.ifEmpty { return null })
-        Info(o.optLong("e"), o.optInt("m"), o.optInt("a"), o.optString("s"), o.optLong("t"))
-    } catch (e: Exception) { null }
+    fun saved(): Info? = try { read(JSONObject(Store.accountJson.ifEmpty { return null })) } catch (e: Exception) { null }
+
+    private fun read(o: JSONObject) = Info(o.optLong("e"), o.optInt("m"), o.optInt("a"), o.optString("s"), o.optLong("t"))
+
+    /** Why the provider isn't giving this account anything (expired, banned…), or null when it should be. */
+    fun refusal(userInfo: JSONObject?): String? {
+        val i = read(details(userInfo ?: return null))
+        val status = i.status.trim().lowercase()
+        val past = i.expires > 0 && i.expires < System.currentTimeMillis()
+        if (status == "expired" || past) return "Your subscription has expired" + (if (past) " (${date(i.expires)})" else "") + " – renew it with your provider"
+        return if (status == "banned" || status == "disabled") "Your provider says this account is $status" else null
+    }
 
     /** From the "user_info" part of an Xtream login reply. */
-    fun remember(userInfo: JSONObject) {
-        val exp = userInfo.optString("exp_date").toLongOrNull()?.let { it * 1000 } ?: 0L
-        val o = JSONObject().put("e", exp)
+    fun remember(userInfo: JSONObject) { Store.accountJson = details(userInfo).toString() }
+
+    private fun details(userInfo: JSONObject): JSONObject {
+        val exp = userInfo.optString("exp_date").toLongOrNull()?.takeIf { it in 1L..253_402_300_799L }?.let { it * 1000 } ?: 0L
+        return JSONObject().put("e", exp)
             .put("m", userInfo.optString("max_connections").toIntOrNull() ?: 0)
             .put("a", userInfo.optString("active_cons").toIntOrNull() ?: 0)
             .put("s", userInfo.optString("status"))
             .put("t", System.currentTimeMillis())
-        Store.accountJson = o.toString()
     }
 
     /** The panel address and login for a playlist: an Xtream login, or an M3U link from an Xtream panel (get.php?username=…&password=…). */
@@ -140,7 +149,7 @@ object Account {
             try { Net.open("$base/panel_api.php?$auth", 15_000).use { it.readBytes().toString(Charsets.UTF_8) } } catch (_: Exception) { throw e }
         }
         val info = JSONObject(text).optJSONObject("user_info") ?: return@withContext null
-        remember(info)
-        saved()
+        if (Store.playlist?.id == p.id) remember(info) // (not over another playlist's, if you've switched meanwhile)
+        read(details(info))
     }
 }

@@ -9,7 +9,7 @@ import org.json.JSONObject
  */
 object Merge {
     private val countryRx = Regex("""^\s*(?:\[\s*([a-z]{2,3})\s*]|\|\s*([a-z]{2,3})\s*\||([a-z]{2,3})\s*[:|]|([A-Z]{2,3})\s+-\s+)""", RegexOption.IGNORE_CASE)
-    private val backupRx = Regex("""\b(?:backup|back\s*up|bkp|b/u|alt(?:ernative)?|reserve|mirror|feed\s*\d|server\s*\d|link\s*\d|\(\s*\d\s*\))""", RegexOption.IGNORE_CASE)
+    private val backupRx = Regex("""\b(?:(?:backups?|back\s*up|bkp|b/u|alt(?:ernative)?|reserve|mirror|feed\s*\d|server\s*\d|link\s*\d)(?![a-z])|\(\s*\d\s*\))""", RegexOption.IGNORE_CASE)
     private val uhdRx = Regex("""\b(?:uhd|4k|2160p?|ultra\s*hd)\b|ᵁᴴᴰ""", RegexOption.IGNORE_CASE)
     private val fhdRx = Regex("""\b(?:fhd|1080[pi]?|full\s*hd)\b|ᶠᴴᴰ""", RegexOption.IGNORE_CASE)
     private val sdRx = Regex("""\b(?:sd|576[pi]?|480p?|lq|low)\b""", RegexOption.IGNORE_CASE)

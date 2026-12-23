@@ -22,7 +22,7 @@ object People {
     /** The main cast (up to 15), best known first. */
     suspend fun cast(kind: String, item: VodItem, tmdbId: String?): List<Actor> = withContext(Dispatchers.IO) {
         if (!TitleLogos.enabled) return@withContext emptyList()
-        val key = "$kind:${item.id}"
+        val key = "$kind:${Vod.titleId(item)}"
         synchronized(castCache) { castCache[key] }?.let { return@withContext it }
         val list = try {
             val id = TitleLogos.tmdbIdFor(kind, item, tmdbId) ?: return@withContext emptyList()
@@ -49,16 +49,15 @@ object People {
     private val people = HashMap<String, Deferred<Person?>>()
 
     /** Start getting someone's page (e.g. when they're highlighted), so opening it is quick. */
-    fun prefetch(id: String) { synchronized(people) { people.getOrPut(id) { io.async { fetch(id) } } } }
+    fun prefetch(id: String) { page(id) }
+
+    // (One that couldn't be fetched isn't kept: tried again next time.)
+    private fun page(id: String): Deferred<Person?> = synchronized(people) {
+        people.getOrPut(id) { io.async { fetch(id).also { if (it == null) synchronized(people) { people.remove(id) } } } }
+    }
 
     /** Someone's page: from what's already been fetched (or is being), else fetched now. */
-    suspend fun person(id: String): Person? {
-        prefetch(id)
-        val d = synchronized(people) { people[id]!! }
-        val p = d.await()
-        if (p == null) synchronized(people) { if (people[id] === d) people.remove(id) } // (try again next time)
-        return p
-    }
+    suspend fun person(id: String): Person? = page(id).await()
 
     private val crewJobs = setOf("Director", "Screenplay", "Writer", "Creator", "Executive Producer", "Novel")
 

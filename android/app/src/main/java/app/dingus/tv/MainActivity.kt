@@ -54,6 +54,12 @@ class MainActivity : BaseActivity(), GuideGrid.Listener {
     private lateinit var live: LiveTv
     private var pendingPlay: Pair<String, String>? = null
     private var resumePreview: String? = null
+    private var previewWaiting = false
+    private val previewSoon = Runnable {
+        previewWaiting = false
+        val id = resumePreview
+        if (id != null && !isFinishing && live.current == null && !live.fullScreen) Repo.channel(id)?.let { preview(it) }
+    }
     private var lastAutoRefresh = 0L
     private val hintText by lazy { hint.text }
 
@@ -765,12 +771,13 @@ class MainActivity : BaseActivity(), GuideGrid.Listener {
         else if (Repo.channels.isNotEmpty()) {
             grid.refresh()
             when {
-                pendingPlay != null -> runPendingPlay()
+                pendingPlay?.let { loading || Repo.channel(it.first) != null } == true -> runPendingPlay()
                 live.fullScreen -> live.resume() // back to the app while watching: carry on
                 // Back from another screen: carry on with the channel that was playing in the window (if one was).
                 // (A moment later, so the guide's on screen and answering the remote first.)
-                else -> resumePreview?.let { id ->
-                    handler.postDelayed({ if (!isFinishing && live.current == null && !live.fullScreen) Repo.channel(id)?.let { preview(it) } }, 600)
+                else -> {
+                    pendingPlay = null // (a channel that isn't in the playlist any more)
+                    if (resumePreview != null) { handler.removeCallbacks(previewSoon); previewWaiting = true; handler.postDelayed(previewSoon, 600) }
                 }
             }
             if (!live.fullScreen && !side.isOpen && catPanel.visibility != View.VISIBLE) grid.requestFocus()
@@ -786,7 +793,10 @@ class MainActivity : BaseActivity(), GuideGrid.Listener {
     override fun onPause() {
         super.onPause()
         handler.removeCallbacks(tick); handler.removeCallbacks(playingSync)
-        resumePreview = live.current?.id
+        // (Left again before it had started: not now, or it'd play behind the next screen – but still when you're back.)
+        handler.removeCallbacks(previewSoon)
+        if (!previewWaiting || live.current != null) resumePreview = live.current?.id
+        previewWaiting = false
         stopPreview() // (in full screen too: it picks up again when you come back)
     }
 

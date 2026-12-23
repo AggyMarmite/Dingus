@@ -223,6 +223,10 @@ class DetailActivity : BaseActivity() {
             val seasons = d.episodes.map { it.season }.distinct()
             if (seasons.isEmpty()) { status.text = "No episodes yet."; play.visibility = View.GONE; return }
             val row = findViewById<LinearLayout>(R.id.seasons)
+            // (Shown again when the provider has something newer: the season you're on, and the highlight, stay.)
+            val again = row.childCount > 0
+            val onChips = row.hasFocus()
+            val onEpisode = episodeList.focusedChild?.let { episodes.items.getOrNull(episodeList.getChildAdapterPosition(it))?.id }
             row.removeAllViews()
             for (s in seasons) {
                 val b = LayoutInflater.from(this).inflate(R.layout.item_season, row, false) as TextView
@@ -233,7 +237,7 @@ class DetailActivity : BaseActivity() {
                 row.addView(b)
             }
             // ▲ from the episodes lands on the season being shown, not whichever chip happens to be above.
-            row.viewTreeObserver.addOnGlobalFocusChangeListener { old, new ->
+            if (!again) row.viewTreeObserver.addOnGlobalFocusChangeListener { old, new ->
                 if (old == null || new == null || new.parent !== row || new.isActivated) return@addOnGlobalFocusChangeListener
                 var p: android.view.ViewParent? = old.parent
                 while (p != null && p !== episodeList) p = p.parent
@@ -243,7 +247,14 @@ class DetailActivity : BaseActivity() {
             findViewById<View>(R.id.episodeHint).visibility = View.VISIBLE
             episodeList.visibility = View.VISIBLE
             val last = item?.let { Vod.lastEpisode(it.id) }
-            showSeason(d.episodes.firstOrNull { it.id == last }?.season ?: seasons.first())
+            val show = season.takeIf { again && it in seasons } ?: d.episodes.firstOrNull { it.id == last }?.season ?: seasons.first()
+            season = Int.MIN_VALUE // (drawn afresh, even if it's the same one)
+            showSeason(show)
+            if (onEpisode != null) {
+                val i = episodes.items.indexOfFirst { it.id == onEpisode }.coerceAtLeast(0)
+                episodeList.scrollToPosition(i)
+                episodeList.post { episodeList.findViewHolderForAdapterPosition(i)?.itemView?.requestFocus() }
+            } else if (onChips) (0 until row.childCount).map { row.getChildAt(it) }.firstOrNull { it.isActivated }?.requestFocus()
         }
     }
 
@@ -259,7 +270,7 @@ class DetailActivity : BaseActivity() {
         val m = item
         if (m != null && list.any { it.plot.isNullOrBlank() }) scope.launch {
             val extra = Tmdb.season(m, d.tmdbId, s)
-            if (extra.isEmpty() || season != s) return@launch
+            if (extra.isEmpty() || season != s || details !== d) return@launch
             episodes.update(list.map { e ->
                 val (plot, still) = extra[e.number] ?: return@map e
                 if (!e.plot.isNullOrBlank() && !e.image.isNullOrBlank()) e
@@ -356,7 +367,7 @@ class DetailActivity : BaseActivity() {
         val m = item ?: return
         val all = details?.episodes ?: return
         val entries = all.map { VodPlayerActivity.Entry(it.id, "${m.name}  ·  ${epLabel(it)}", Vod.episodeUrl(it), it.image) }
-        startActivity(VodPlayerActivity.intent(this, Vod.SERIES, m.id, entries, all.indexOf(e), fromStart))
+        startActivity(VodPlayerActivity.intent(this, Vod.SERIES, m.id, entries, all.indexOfFirst { it.id == e.id }.coerceAtLeast(0), fromStart))
     }
 
     private fun epLabel(e: Episode): String {

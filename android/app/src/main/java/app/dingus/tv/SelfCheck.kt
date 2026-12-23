@@ -51,6 +51,28 @@ internal object SelfCheck {
             val p = Guide.parse(xml.byteInputStream(), names.mapIndexed { i, n -> Channel("$i", n, i, "", null, null, "") })
             p.keysByChannelId.keys.sorted().takeIf { it != listOf("0", "3") }?.let { "with listings: $it" }
         }
+        check("names that only look like backups") {
+            fun c(n: String) = Merge.isBackup(Channel("1", n, 1, "", null, null, ""))
+            listOf("Altitude", "UK: Alternatives", "Mirrors", "Sky Sports 1").firstOrNull { c(it) }?.let { "“$it” was taken for a backup" }
+                ?: listOf("Sports 1 (Backup)", "Sports 1 backup2", "Sports 1 ALT", "Sports 1 (2)", "Sports 1 alternative").firstOrNull { !c(it) }?.let { "“$it” wasn't" }
+        }
+        check("guide times without seconds") {
+            val full = Guide.time("20260102183000 +0100")
+            listOf("202601021830 +0100", "20260102183000+0100", "202601021730 +0000").firstOrNull { Guide.time(it) != full }?.let { "“$it” was read as ${Guide.time(it)}, not $full" }
+                ?: if (full == 0L || Guide.time("20260102") != 0L) "$full" else null
+        }
+        check("an expired subscription") {
+            fun r(status: String, exp: Any?) = Account.refusal(org.json.JSONObject().put("status", status).put("exp_date", exp ?: org.json.JSONObject.NULL))
+            val now = System.currentTimeMillis() / 1000
+            if (r("Active", "${now + 9_999}") != null || r("Active", null) != null || Account.refusal(null) != null) "a working one was called expired"
+            else if (r("Active", "${now - 9_999}")?.contains("expired") != true || r("Expired", null)?.contains("expired") != true) "it wasn't noticed"
+            else if (r("Banned", null)?.contains("banned") != true) "“Banned” wasn't noticed" else null
+        }
+        check("an update for another playlist") {
+            val was = Repo.channels; val libs = Vod.cached(Vod.MOVIES)
+            kotlinx.coroutines.runBlocking { Repo.refreshChannels(Store.playlist!!.copy(id = "other")) }
+            if (Repo.channels !== was || Vod.cached(Vod.MOVIES) !== libs) "its channels went into this one" else null
+        }
         check("showing a merged channel again") {
             fun e(name: String?, number: Int?, hidden: Boolean) = ChannelEdits.Edit(name, number, hidden)
             fun Map<String, ChannelEdits.Edit?>.say() = toSortedMap().map { (k, v) -> "$k:${v?.name}/${v?.number}/${v?.hidden}" }.joinToString(" ")

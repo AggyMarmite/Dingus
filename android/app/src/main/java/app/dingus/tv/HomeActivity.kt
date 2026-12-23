@@ -273,7 +273,7 @@ class HomeActivity : BaseActivity(), SideMenu.ToTop {
                 val list = Tmdb.similar(kind, m, Vod.cachedDetails(kind, id)?.tmdbId)
                 if (list.size >= 3) out.add(Triple(Vod.cachedDetails(kind, id)?.title ?: m.name, kind, list))
             }
-            if (out.map { it.first to it.third.size } != because.map { it.first to it.third.size }) { because = out; build() }
+            if (out.map { b -> b.first to b.third.map { it.id } } != because.map { b -> b.first to b.third.map { it.id } }) { because = out; build() }
             Ui.test("because ${out.size}")
         }
     }
