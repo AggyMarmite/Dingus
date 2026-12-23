@@ -1,3 +1,11 @@
+## What's new in Dingus 0.15.60
+
+* All apps: more reliable VPN reconnecting.
+* All apps: better film and show titles, logos and ratings.
+* Windows & Linux: improvements to Events, recordings and parental controls.
+* Fire TV: better updates, reminders and episode order.
+* Lots of bug fixes and other improvements.
+
 ## What's new in Dingus 0.15.59
 
 * Windows & Linux: steadier live TV and rewinding.
