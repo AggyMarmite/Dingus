@@ -294,7 +294,8 @@ check "search-typing-done" 10 "BACK closes the keyboard"
 shot 15b-search-keyboard-closed
 # The side menu on Search: UP and DOWN move through it.
 # (A fresh Search, with the box highlighted.)
-adb shell am start -W -n $PKG/.SearchActivity >/dev/null; sleep 2
+# (Through the app: Android doesn't let a test open that screen directly.)
+adb shell am start -n $PKG/.MainActivity --es dingus_test_search "''" >/dev/null; sleep 4; shot 15c-search-fresh
 fresh
 key KEYCODE_DPAD_LEFT 1.5
 check "menu-open" 5 "LEFT on Search opens the side menu"
