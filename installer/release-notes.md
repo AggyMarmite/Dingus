@@ -1,3 +1,11 @@
+## What's new in Dingus 0.15.61
+
+* All apps: live TV, films and recordings recover better after a dropout.
+* All apps: safer playlist and TV guide updates, and better with several playlists.
+* Windows & Linux: steadier Multi-view, recordings and VPN.
+* Fire TV: smoother big libraries, and fixes to episodes and playback.
+* Lots of bug fixes and other improvements.
+
 ## What's new in Dingus 0.15.60
 
 * All apps: more reliable VPN reconnecting.
