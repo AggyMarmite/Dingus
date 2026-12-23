@@ -75,12 +75,12 @@ def xtream(q):
 class H(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k): super().__init__(*a, directory=ROOT, **k)
     def do_GET(self):
+        global EMPTY, DOWN
         if DOWN and not self.path.startswith("/control"): return self.send_error(502)
         if self.path.startswith("/playlist.m3u"): return self.send(playlist(), "audio/x-mpegurl")
         if self.path.startswith("/guide.xml"): return self.send(guide(), "application/xml")
         u = urllib.parse.urlparse(self.path)
         if u.path == "/control":
-            global EMPTY, DOWN
             DOWN = "down=1" in u.query
             EMPTY = "empty=1" in u.query
             return self.send(b"ok", "text/plain")
