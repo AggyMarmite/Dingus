@@ -443,11 +443,11 @@ public static class ReviewChecks
 
     static string GuideTimes()
     {
-        var full = EpgService.ParseTime("20260102183000 +0100");
+        var full = EpgService.ParseTime("20260102183000 +0100", 0);
         if (full == null) return "an ordinary time wasn't read";
         foreach (var t in new[] { "202601021830 +0100", "20260102183000+0100", "202601021730 +0000" })
-            if (EpgService.ParseTime(t) != full) return $"“{t}” was read as {EpgService.ParseTime(t)}";
-        return EpgService.ParseTime("20260102") == null ? null : "a date with no time was accepted";
+            if (EpgService.ParseTime(t, 0) != full) return $"“{t}” was read as {EpgService.ParseTime(t, 0)}";
+        return EpgService.ParseTime("20260102", 0) == null ? null : "a date with no time was accepted";
     }
 
     static string SameEntries()
